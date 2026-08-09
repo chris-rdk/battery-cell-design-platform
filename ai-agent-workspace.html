@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电芯研发 AI Agent 工作台 · Product Vision</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0b1220;
+      --ink-2: #121b2e;
+      --ink-3: #1a2740;
+      --line: rgba(148, 180, 210, 0.18);
+      --text: #e8eef7;
+      --muted: #93a4bd;
+      --teal: #2dd4bf;
+      --teal-dim: rgba(45, 212, 191, 0.12);
+      --amber: #f5b942;
+      --amber-dim: rgba(245, 185, 66, 0.14);
+      --copper: #e07a3d;
+      --ok: #4ade80;
+      --danger: #f87171;
+      --display: "Sora", "Noto Sans SC", sans-serif;
+      --body: "Noto Sans SC", "Sora", sans-serif;
+      --max: 1120px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--body);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(45, 212, 191, 0.16), transparent 55%),
+        radial-gradient(900px 500px at 90% 5%, rgba(245, 185, 66, 0.12), transparent 50%),
+        linear-gradient(180deg, #08101c 0%, var(--ink) 35%, #0a1526 100%);
+      min-height: 100vh;
+      line-height: 1.65;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.35;
+      background-image:
+        linear-gradient(rgba(148, 180, 210, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 180, 210, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+      z-index: 0;
+    }
+
+    .wrap { position: relative; z-index: 1; width: min(var(--max), calc(100% - 2.5rem)); margin: 0 auto; }
+
+    /* Nav */
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(8, 16, 28, 0.72);
+      border-bottom: 1px solid var(--line);
+    }
+    .topnav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: inherit;
+    }
+    .brand-mark {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 0.55rem;
+      display: grid;
+      place-items: center;
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: #041016;
+      background: linear-gradient(135deg, var(--teal), #67e8f9 55%, var(--amber));
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.15) inset;
+    }
+    .brand-text strong {
+      display: block;
+      font-family: var(--display);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-text span {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+    .nav-links {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 999px;
+      transition: color .2s, background .2s;
+    }
+    .nav-links a:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+
+    /* Hero */
+    .hero {
+      padding: 4.5rem 0 3.5rem;
+      min-height: min(88vh, 760px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: var(--teal);
+      letter-spacing: 0.04em;
+      margin-bottom: 1.25rem;
+      animation: rise 0.7s ease both;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 4px var(--teal-dim);
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+    .hero h1 {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(2.1rem, 5vw, 3.55rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      max-width: 16ch;
+      animation: rise 0.8s 0.05s ease both;
+    }
+    .hero h1 em {
+      font-style: normal;
+      background: linear-gradient(105deg, var(--teal), #7dd3fc 40%, var(--amber));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-lead {
+      margin-top: 1.25rem;
+      max-width: 42rem;
+      color: var(--muted);
+      font-size: 1.05rem;
+      animation: rise 0.8s 0.12s ease both;
+    }
+    .hero-cta {
+      margin-top: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      animation: rise 0.8s 0.18s ease both;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.78rem 1.2rem;
+      border-radius: 0.7rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: transform .2s, background .2s, border-color .2s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      color: #041016;
+      background: linear-gradient(135deg, var(--teal), #5eead4);
+    }
+    .btn-ghost {
+      color: var(--text);
+      border-color: var(--line);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .flow-compare {
+      margin-top: 3rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      animation: rise 0.9s 0.25s ease both;
+    }
+    .flow-card {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.25rem 1.35rem;
+      background: linear-gradient(180deg, rgba(26, 39, 64, 0.65), rgba(18, 27, 46, 0.4));
+    }
+    .flow-card.old { opacity: 0.85; }
+    .flow-card.new {
+      border-color: rgba(45, 212, 191, 0.35);
+      background:
+        linear-gradient(180deg, rgba(45, 212, 191, 0.1), transparent 40%),
+        linear-gradient(180deg, rgba(26, 39, 64, 0.75), rgba(18, 27, 46, 0.45));
+    }
+    .flow-card h3 {
+      font-family: var(--display);
+      font-size: 0.95rem;
+      margin-bottom: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 0.18rem 0.5rem;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+    .tag-muted { background: rgba(255,255,255,0.06); color: var(--muted); }
+    .tag-teal { background: var(--teal-dim); color: var(--teal); }
+    .flow-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .flow-steps span { color: var(--amber); }
+
+    /* Sections */
+    section { padding: 4rem 0; }
+    .section-head {
+      margin-bottom: 2rem;
+      max-width: 40rem;
+    }
+    .section-head .kicker {
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 600;
+      margin-bottom: 0.55rem;
+    }
+    .section-head h2 {
+      font-family: var(--display);
+      font-size: clamp(1.55rem, 3vw, 2.15rem);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 0.65rem;
+    }
+    .section-head p { color: var(--muted); }
+
+    /* Architecture */
+    .arch {
+      display: grid;
+      gap: 0.75rem;
+    }
+    .arch-layer {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.1rem 1.25rem;
+      background: rgba(18, 27, 46, 0.55);
+      position: relative;
+      overflow: hidden;
+    }
+    .arch-layer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(45, 212, 191, 0.06), transparent);
+      transform: translateX(-100%);
+      animation: sweep 6s ease-in-out infinite;
+    }
+    .arch-layer:nth-child(2)::after { animation-delay: 1s; }
+    .arch-layer:nth-child(3)::after { animation-delay: 2s; }
+    .arch-layer:nth-child(4)::after { animation-delay: 3s; }
+    .arch-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+      position: relative;
+      z-index: 1;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      position: relative;
+      z-index: 1;
+    }
+    .chip {
+      padding: 0.45rem 0.75rem;
+      border-radius: 0.55rem;
+      font-size: 0.82rem;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+    }
+    .chip.accent {
+      border-color: rgba(45, 212, 191, 0.35);
+      background: var(--teal-dim);
+      color: #99f6e4;
+    }
+    .chip.warn {
+      border-color: rgba(245, 185, 66, 0.35);
+      background: var(--amber-dim);
+      color: #fde68a;
+    }
+    .arch-connector {
+      display: flex;
+      justify-content: center;
+      color: var(--teal);
+      font-size: 1.1rem;
+      opacity: 0.7;
+      line-height: 1;
+    }
+
+    /* Agents */
+    .agent-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1.25rem;
+    }
+    .agent-tab {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all .2s;
+    }
+    .agent-tab.active {
+      color: #041016;
+      background: var(--teal);
+      border-color: var(--teal);
+      font-weight: 600;
+    }
+    .agent-panel {
+      display: none;
+      border: 1px solid var(--line);
+      border-radius: 1.1rem;
+      overflow: hidden;
+      background: linear-gradient(160deg, rgba(26, 39, 64, 0.85), rgba(11, 18, 32, 0.9));
+      animation: rise 0.45s ease both;
+    }
+    .agent-panel.active { display: grid; grid-template-columns: 1.05fr 1fr; }
+    .agent-main { padding: 1.5rem; }
+    .agent-main h3 {
+      font-family: var(--display);
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+    .quote {
+      margin: 1rem 0 1.25rem;
+      padding: 0.9rem 1rem;
+      border-left: 3px solid var(--amber);
+      background: rgba(245, 185, 66, 0.08);
+      color: #fde68a;
+      font-size: 0.92rem;
+    }
+    .steps { display: grid; gap: 0.7rem; }
+    .step {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.75rem;
+      align-items: start;
+    }
+    .step-n {
+      width: 1.6rem;
+      height: 1.6rem;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--teal-dim);
+      color: var(--teal);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      margin-top: 0.1rem;
+    }
+    .step strong { display: block; font-size: 0.9rem; margin-bottom: 0.15rem; }
+    .step p { font-size: 0.84rem; color: var(--muted); }
+    .agent-side {
+      border-left: 1px solid var(--line);
+      background: rgba(0,0,0,0.18);
+      padding: 1.5rem;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.7;
+      color: #b7c7dc;
+      white-space: pre-wrap;
+    }
+    .agent-side .hl { color: var(--teal); }
+    .agent-side .warn { color: var(--amber); }
+    .agent-side .ok { color: var(--ok); }
+
+    /* Workflow */
+    .workflow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.65rem;
+    }
+    .wf-item {
+      border: 1px solid var(--line);
+      border-radius: 0.85rem;
+      padding: 1rem;
+      background: rgba(18, 27, 46, 0.5);
+      min-height: 7.5rem;
+      position: relative;
+      transition: border-color .25s, transform .25s;
+    }
+    .wf-item:hover {
+      border-color: rgba(45, 212, 191, 0.4);
+      transform: translateY(-2px);
+    }
+    .wf-item .n {
+      font-family: var(--display);
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: rgba(45, 212, 191, 0.45);
+      line-height: 1;
+      margin-bottom: 0.55rem;
+    }
+    .wf-item h4 { font-size: 0.92rem; margin-bottom: 0.35rem; }
+    .wf-item p { font-size: 0.78rem; color: var(--muted); }
+
+    /* Knowledge / Admin / Metrics */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.35rem;
+      background: rgba(18, 27, 46, 0.5);
+    }
+    .panel h3 {
+      font-family: var(--display);
+      font-size: 1.05rem;
+      margin-bottom: 0.9rem;
+    }
+    .list {
+      list-style: none;
+      display: grid;
+      gap: 0.55rem;
+    }
+    .list li {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .list li::before {
+      content: "";
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 50%;
+      margin-top: 0.45rem;
+      flex-shrink: 0;
+      background: var(--teal);
+    }
+    .qa-box {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 0.75rem;
+      background: rgba(0,0,0,0.22);
+      border: 1px solid var(--line);
+    }
+    .qa-box .q { color: var(--amber); font-size: 0.88rem; margin-bottom: 0.45rem; }
+    .qa-box .a { font-size: 0.86rem; color: var(--muted); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.75rem 0.6rem;
+      border-bottom: 1px solid var(--line);
+    }
+    th { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
+    td:last-child { color: var(--teal); font-weight: 600; }
+    .status-run {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--ok);
+      font-size: 0.82rem;
+    }
+    .status-run::before {
+      content: "";
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.65rem;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+      padding: 1.1rem 1rem;
+      background: linear-gradient(180deg, rgba(45, 212, 191, 0.08), transparent);
+      text-align: center;
+    }
+    .metric .v {
+      font-family: var(--display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: -0.02em;
+    }
+    .metric .l {
+      margin-top: 0.35rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Positioning */
+    .position {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 1rem;
+      align-items: stretch;
+    }
+    .pos-card {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.4rem;
+      background: rgba(18, 27, 46, 0.5);
+    }
+    .pos-card.from { opacity: 0.8; }
+    .pos-card.to {
+      border-color: rgba(45, 212, 191, 0.4);
+      background:
+        linear-gradient(160deg, rgba(45, 212, 191, 0.12), transparent 50%),
+        rgba(18, 27, 46, 0.6);
+    }
+    .pos-card .label {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.7rem;
+    }
+    .pos-card p {
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+    .pos-arrow {
+      display: grid;
+      place-items: center;
+      color: var(--teal);
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.4rem;
+    }
+
+    .resume {
+      margin-top: 1.25rem;
+      border: 1px solid rgba(245, 185, 66, 0.3);
+      border-radius: 1rem;
+      padding: 1.35rem;
+      background: var(--amber-dim);
+    }
+    .resume h3 {
+      font-family: var(--display);
+      font-size: 1.05rem;
+      margin-bottom: 0.85rem;
+      color: #fde68a;
+    }
+    .skills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .skill {
+      font-size: 0.8rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 185, 66, 0.35);
+      color: #fde68a;
+      background: rgba(0,0,0,0.15);
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 2rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    footer a { color: var(--teal); text-decoration: none; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 4px var(--teal-dim); }
+      50% { box-shadow: 0 0 0 8px rgba(45, 212, 191, 0.05); }
+    }
+    @keyframes sweep {
+      0%, 60%, 100% { transform: translateX(-100%); }
+      80% { transform: translateX(100%); }
+    }
+
+    @media (max-width: 900px) {
+      .flow-compare,
+      .two-col,
+      .position,
+      .agent-panel.active,
+      .workflow,
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .agent-side { border-left: none; border-top: 1px solid var(--line); }
+      .pos-arrow { transform: rotate(90deg); padding: 0.25rem 0; }
+      .position { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .wrap { width: min(var(--max), calc(100% - 1.5rem)); }
+      .nav-links { display: none; }
+      .flow-compare,
+      .workflow,
+      .metrics,
+      .two-col { grid-template-columns: 1fr; }
+      .hero { min-height: auto; padding-top: 3rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topnav">
+    <div class="wrap topnav-inner">
+      <a class="brand" href="#top">
+        <div class="brand-mark">AI</div>
+        <div class="brand-text">
+          <strong>Battery R&amp;D AI Agent Workspace</strong>
+          <span>电芯研发 AI Agent 工作台</span>
+        </div>
+      </a>
+      <nav class="nav-links">
+        <a href="#arch">架构</a>
+        <a href="#agents">Agents</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#rag">知识库</a>
+        <a href="#admin">管理中心</a>
+        <a href="#metrics">指标</a>
+        <a href="#position">定位升级</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="eyebrow">模块七 · 2026 企业 AI 落地方向</div>
+      <h1>电芯研发<br /><em>AI Agent 工作台</em></h1>
+      <p class="hero-lead">
+        从「数字化管理平台」升级为「AI 研发协同操作系统」。
+        通过多 Agent 协同连接研发数据、制造系统与企业知识，实现从方案设计、实验分析到工艺优化的端到端智能化闭环。
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#agents">查看 Agent 角色</a>
+        <a class="btn btn-ghost" href="#position">产品定位升级</a>
+      </div>
+
+      <div class="flow-compare">
+        <article class="flow-card old">
+          <h3>传统系统 <span class="tag tag-muted">人工驱动</span></h3>
+          <div class="flow-steps">
+            <div>工程师</div>
+            <div><span>↓</span> ERP / MES / PLM</div>
+            <div><span>↓</span> 查询数据</div>
+            <div><span>↓</span> 人工分析</div>
+            <div><span>↓</span> 人工决策</div>
+          </div>
+        </article>
+        <article class="flow-card new">
+          <h3>AI Agent 工作台 <span class="tag tag-teal">自动闭环</span></h3>
+          <div class="flow-steps">
+            <div>研发工程师 → AI Agent 工作台</div>
+            <div><span>↓</span> 设计 / 数据 / 报告 / 项目 Agent</div>
+            <div><span>↓</span> ERP · MES · PCC · TVC · PLM · 知识库</div>
+            <div><span>↓</span> 自动分析 → 推荐 → 执行 → 闭环</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="goal">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.1 产品定位</div>
+          <h2>面向电池研发团队的智能研发助手平台</h2>
+          <p>用大模型、RAG、Agent Workflow、企业数据连接与工具调用，让研发人员通过自然语言完成数据查询、方案分析、报告生成、设计优化与流程执行。</p>
+        </div>
+        <div class="chips">
+          <span class="chip accent">LLM 大模型</span>
+          <span class="chip accent">RAG 知识库</span>
+          <span class="chip accent">Agent Workflow</span>
+          <span class="chip warn">企业数据连接</span>
+          <span class="chip warn">Tool Calling</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="arch">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.2 整体架构</div>
+          <h2>从用户入口到数据知识的四层编排</h2>
+          <p>Orchestrator 调度多角色 Agent，经 Tool Layer 连接制造与业务系统，再落到电芯数据与企业知识。</p>
+        </div>
+        <div class="arch">
+          <div class="arch-layer">
+            <div class="arch-label">用户入口</div>
+            <div class="chips">
+              <span class="chip">Web Chat</span>
+              <span class="chip">Copilot</span>
+              <span class="chip">企业微信</span>
+            </div>
+          </div>
+          <div class="arch-connector">↓</div>
+          <div class="arch-layer">
+            <div class="arch-label">AI Agent Orchestrator</div>
+            <div class="chips">
+              <span class="chip accent">电芯设计 Agent</span>
+              <span class="chip accent">测试分析 Agent</span>
+              <span class="chip accent">报告生成 Agent</span>
+              <span class="chip accent">研发知识 Agent</span>
+              <span class="chip accent">项目管理 Agent</span>
+              <span class="chip accent">供应链 Agent</span>
+            </div>
+          </div>
+          <div class="arch-connector">↓</div>
+          <div class="arch-layer">
+            <div class="arch-label">Tool Layer</div>
+            <div class="chips">
+              <span class="chip warn">MES API</span>
+              <span class="chip warn">ERP API</span>
+              <span class="chip warn">PCC API</span>
+              <span class="chip warn">TVC API</span>
+              <span class="chip warn">PLM API</span>
+              <span class="chip warn">SQL Agent</span>
+              <span class="chip warn">Python 分析工具</span>
+            </div>
+          </div>
+          <div class="arch-connector">↓</div>
+          <div class="arch-layer">
+            <div class="arch-label">Data &amp; Knowledge</div>
+            <div class="chips">
+              <span class="chip">电芯数据库</span>
+              <span class="chip">实验数据</span>
+              <span class="chip">SOP 文档</span>
+              <span class="chip">工艺规范</span>
+              <span class="chip">专利论文</span>
+              <span class="chip">历史方案</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="agents">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.3 Agent 角色设计</div>
+          <h2>六类专家 Agent，覆盖研发主链路</h2>
+          <p>点击切换角色，查看典型场景、执行步骤与输出样例。</p>
+        </div>
+
+        <div class="agent-tabs" role="tablist">
+          <button class="agent-tab active" data-agent="design">电芯设计</button>
+          <button class="agent-tab" data-agent="test">测试分析</button>
+          <button class="agent-tab" data-agent="report">智能报告</button>
+          <button class="agent-tab" data-agent="project">项目管理</button>
+          <button class="agent-tab" data-agent="supply">供应链协同</button>
+          <button class="agent-tab" data-agent="knowledge">研发知识</button>
+        </div>
+
+        <div class="agent-panel active" id="agent-design">
+          <div class="agent-main">
+            <h3>电芯设计专家 Agent</h3>
+            <p style="color:var(--muted);font-size:0.9rem;">理解目标与约束 → 检索历史方案 → 推荐材料体系 → 输出 BOM / 工艺 / 风险点。</p>
+            <div class="quote">「帮我设计一个高倍率磷酸铁锂电芯方案，目标能量密度 ≥ 200Wh/kg。」</div>
+            <div class="steps">
+              <div class="step"><div class="step-n">1</div><div><strong>理解需求</strong><p>目标高倍率 · 材料 LFP · 能量密度 &gt; 200Wh/kg</p></div></div>
+              <div class="step"><div class="step-n">2</div><div><strong>查询历史数据库</strong><p>命中 2025 LFP-01：120Ah · 205Wh/kg · 循环 4000 次</p></div></div>
+              <div class="step"><div class="step-n">3</div><div><strong>生成推荐</strong><p>正极 LFP 体系 X · 负极石墨+硅碳 · 倍率性能可提升约 5%</p></div></div>
+              <div class="step"><div class="step-n">4</div><div><strong>输出设计方案</strong><p>BOM、工艺参数、风险点一键落地</p></div></div>
+            </div>
+          </div>
+          <aside class="agent-side"><span class="hl">推荐方案输出</span>
+正极：LFP 材料体系 X
+负极：石墨 + 硅碳比例优化
+建议：提升倍率性能 5%
+
+<span class="warn">交付物</span>
+· BOM
+· 工艺参数
+· 风险点清单
+
+<span class="ok">状态：可推送 MES 试制</span></aside>
+        </div>
+
+        <div class="agent-panel" id="agent-test">
+          <div class="agent-main">
+            <h3>测试数据分析 Agent</h3>
+            <p style="color:var(--muted);font-size:0.9rem;">自动串联 PCC / TVC / 测试库，定位衰减根因并生成分析报告。</p>
+            <div class="quote">「分析一下这个电芯为什么循环下降？」</div>
+            <div class="steps">
+              <div class="step"><div class="step-n">1</div><div><strong>调用 PCC</strong><p>拉取过程能力与关键参数</p></div></div>
+              <div class="step"><div class="step-n">2</div><div><strong>调用 TVC</strong><p>对齐测试工况与曲线</p></div></div>
+              <div class="step"><div class="step-n">3</div><div><strong>关联测试数据库</strong><p>定位循环 500 次后容量拐点</p></div></div>
+              <div class="step"><div class="step-n">4</div><div><strong>归因输出</strong><p>SEI 增长 · DCIR 升高 · 温度异常</p></div></div>
+            </div>
+          </div>
+          <aside class="agent-side"><span class="hl">根因分析</span>
+发现：循环 500 次后容量下降
+
+主要原因：
+1. 负极 SEI 增长
+2. DCIR 升高
+3. 温度异常
+
+<span class="ok">输出：分析报告</span></aside>
+        </div>
+
+        <div class="agent-panel" id="agent-report">
+          <div class="agent-main">
+            <h3>智能报告 Agent</h3>
+            <p style="color:var(--muted);font-size:0.9rem;">替代人工写报告：读取测试数据、图表与历史模板，分钟级生成结构化文档。</p>
+            <div class="quote">「生成 A 项目电芯测试报告」</div>
+            <div class="steps">
+              <div class="step"><div class="step-n">1</div><div><strong>读取测试数据</strong><p>容量、DCIR、dQ/dV 等关键指标</p></div></div>
+              <div class="step"><div class="step-n">2</div><div><strong>匹配报告模板</strong><p>沿用企业历史版式与章节结构</p></div></div>
+              <div class="step"><div class="step-n">3</div><div><strong>嵌入图表</strong><p>自动生成可视化结果</p></div></div>
+              <div class="step"><div class="step-n">4</div><div><strong>补齐建议</strong><p>异常分析与改进建议一并输出</p></div></div>
+            </div>
+          </div>
+          <aside class="agent-side"><span class="hl">电芯测试报告</span>
+1. 项目背景
+2. 测试条件
+3. 性能结果
+4. 异常分析
+5. 改进建议
+
+<span class="warn">目标耗时：分钟级</span></aside>
+        </div>
+
+        <div class="agent-panel" id="agent-project">
+          <div class="agent-main">
+            <h3>研发项目管理 Agent</h3>
+            <p style="color:var(--muted);font-size:0.9rem;">聚合项目状态、MES 与实验进度，主动暴露节点风险与资源建议。</p>
+            <div class="quote">「告诉我当前所有研发项目风险。」</div>
+            <div class="steps">
+              <div class="step"><div class="step-n">1</div><div><strong>查询项目状态</strong><p>里程碑与责任人</p></div></div>
+              <div class="step"><div class="step-n">2</div><div><strong>同步 MES / 实验进度</strong><p>识别延期与阻塞</p></div></div>
+              <div class="step"><div class="step-n">3</div><div><strong>评估影响</strong><p>关联量产节点风险</p></div></div>
+              <div class="step"><div class="step-n">4</div><div><strong>给出建议</strong><p>资源调度与优先级调整</p></div></div>
+            </div>
+          </div>
+          <aside class="agent-side"><span class="warn">项目风险 ★★★★★</span>
+项目 A
+原因：循环测试延期 10 天
+影响：量产节点风险
+建议：增加测试资源</aside>
+        </div>
+
+        <div class="agent-panel" id="agent-supply">
+          <div class="agent-main">
+            <h3>供应链协同 Agent</h3>
+            <p style="color:var(--muted);font-size:0.9rem;">连接 ERP / SRM / 采购，完成 BOM 解析、库存核对与缺口预警。</p>
+            <div class="quote">「这个电芯方案需要哪些材料？库存是否满足？」</div>
+            <div class="steps">
+              <div class="step"><div class="step-n">1</div><div><strong>BOM 解析</strong><p>拆解材料用量</p></div></div>
+              <div class="step"><div class="step-n">2</div><div><strong>库存查询</strong><p>对接 ERP 实时库存</p></div></div>
+              <div class="step"><div class="step-n">3</div><div><strong>供应商分析</strong><p>评估供货风险</p></div></div>
+              <div class="step"><div class="step-n">4</div><div><strong>采购建议</strong><p>缺口物料提前释放订单</p></div></div>
+            </div>
+          </div>
+          <aside class="agent-side"><span class="hl">物料：LFP 粉</span>
+需求：20 吨
+库存：15 吨
+<span class="warn">风险：缺口 5 吨</span>
+建议：采购订单提前释放</aside>
+        </div>
+
+        <div class="agent-panel" id="agent-knowledge">
+          <div class="agent-main">
+            <h3>研发知识 Agent</h3>
+            <p style="color:var(--muted);font-size:0.9rem;">企业 RAG + 外部文献，回答工艺机理、失效模式与规范类问题。</p>
+            <div class="quote">「为什么 NCM811 循环性能下降？」</div>
+            <div class="steps">
+              <div class="step"><div class="step-n">1</div><div><strong>检索内部知识</strong><p>SOP、实验报告、历史项目</p></div></div>
+              <div class="step"><div class="step-n">2</div><div><strong>补充外部文献</strong><p>IEEE / 行业报告 / 专利</p></div></div>
+              <div class="step"><div class="step-n">3</div><div><strong>对照企业数据</strong><p>结合实测曲线验证</p></div></div>
+              <div class="step"><div class="step-n">4</div><div><strong>生成专业回答</strong><p>可引用出处，便于复核</p></div></div>
+            </div>
+          </div>
+          <aside class="agent-side"><span class="hl">知识问答</span>
+结合：
+· 企业历史数据
+· 文献机理
+· 实验结果
+
+<span class="ok">输出：可溯源专业回答</span></aside>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.4 AI Workflow</div>
+          <h2>新电芯方案验证：一条自然语言触发全流程</h2>
+          <p>用户说「创建一个三元体系高能量密度方案」，Agent 自动完成项目创建到优化建议的闭环。</p>
+        </div>
+        <div class="workflow">
+          <div class="wf-item"><div class="n">01</div><h4>创建研发项目</h4><p>立项并分配责任人与里程碑</p></div>
+          <div class="wf-item"><div class="n">02</div><h4>推荐材料体系</h4><p>基于历史数据给出候选体系</p></div>
+          <div class="wf-item"><div class="n">03</div><h4>生成 BOM</h4><p>拆解物料与用量</p></div>
+          <div class="wf-item"><div class="n">04</div><h4>创建设计方案</h4><p>工艺参数与风险点齐备</p></div>
+          <div class="wf-item"><div class="n">05</div><h4>推送 MES 试制</h4><p>一键下发试制工单</p></div>
+          <div class="wf-item"><div class="n">06</div><h4>创建测试任务</h4><p>对接 PCC / TVC 计划</p></div>
+          <div class="wf-item"><div class="n">07</div><h4>自动分析报告</h4><p>结果图表与结论同步生成</p></div>
+          <div class="wf-item"><div class="n">08</div><h4>给出优化建议</h4><p>闭环回到下一轮设计</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="rag">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.5 企业知识库（RAG）</div>
+          <h2>内部规范 + 外部前沿，支撑可溯源问答</h2>
+          <p>让 Agent 的每一次回答都能落到企业数据与文献依据上。</p>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <h3>内部知识</h3>
+            <ul class="list">
+              <li>SOP</li>
+              <li>工艺文件</li>
+              <li>实验报告</li>
+              <li>专利</li>
+              <li>历史项目</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>外部知识</h3>
+            <ul class="list">
+              <li>IEEE 论文</li>
+              <li>电池行业报告</li>
+              <li>专利数据库</li>
+            </ul>
+            <div class="qa-box">
+              <div class="q">Q：为什么 NCM811 循环性能下降？</div>
+              <div class="a">A：结合企业历史数据、文献机理与实验结果，生成带出处的专业回答。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="admin">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.6 Agent 管理中心</div>
+          <h2>配置 Agent、Prompt 与企业 Tools</h2>
+          <p>后台统一管理运行状态、角色提示词与可调用 API。</p>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <h3>Agent 配置</h3>
+            <table>
+              <thead>
+                <tr><th>Agent</th><th>状态</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>设计 Agent</td><td><span class="status-run">运行</span></td></tr>
+                <tr><td>测试 Agent</td><td><span class="status-run">运行</span></td></tr>
+                <tr><td>报告 Agent</td><td><span class="status-run">运行</span></td></tr>
+                <tr><td>项目 Agent</td><td><span class="status-run">运行</span></td></tr>
+                <tr><td>供应链 Agent</td><td><span class="status-run">运行</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <h3>Prompt / Tool 管理</h3>
+            <div class="qa-box" style="margin-top:0">
+              <div class="q">设计 Agent Prompt</div>
+              <div class="a">你是一名 10 年经验电芯研发专家。目标：帮助工程师优化电芯设计。约束：必须基于企业历史数据。</div>
+            </div>
+            <div class="chips" style="margin-top:1rem">
+              <span class="chip warn">MES</span>
+              <span class="chip warn">ERP</span>
+              <span class="chip warn">SQL</span>
+              <span class="chip warn">Python</span>
+              <span class="chip warn">PCC / TVC</span>
+              <span class="chip warn">PLM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="metrics">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">7.7 AI 能力指标</div>
+          <h2>用可量化目标牵引落地</h2>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="v">秒级</div><div class="l">研发问题响应</div></div>
+          <div class="metric"><div class="v">分钟级</div><div class="l">报告生成</div></div>
+          <div class="metric"><div class="v">80%+</div><div class="l">方案推荐准确率</div></div>
+          <div class="metric"><div class="v">50%</div><div class="l">减少人工分析</div></div>
+          <div class="metric"><div class="v">10×</div><div class="l">知识查询效率</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="position">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">8. 产品升级后的定位</div>
+          <h2>从报表平台到 AI 研发操作系统</h2>
+        </div>
+        <div class="position">
+          <div class="pos-card from">
+            <div class="label">原定位</div>
+            <p>线上电芯设计与智能报表分析平台</p>
+          </div>
+          <div class="pos-arrow">→</div>
+          <div class="pos-card to">
+            <div class="label">升级定位</div>
+            <p>AI 驱动的电池研发智能工作台，通过多 Agent 协同连接研发数据、制造系统和企业知识，实现从方案设计、实验分析到工艺优化的端到端智能化研发闭环。</p>
+          </div>
+        </div>
+
+        <div class="resume">
+          <h3>简历叙事升级</h3>
+          <p style="margin-bottom:0.85rem;color:#fde68a;font-size:0.95rem;">
+            AI 数据平台负责人 → <strong>AI Agent 产品负责人 / AI 应用架构负责人</strong>
+          </p>
+          <div class="skills">
+            <span class="skill">AI Agent 架构设计</span>
+            <span class="skill">RAG 企业知识库</span>
+            <span class="skill">LLM 应用开发</span>
+            <span class="skill">工业 AI 场景落地</span>
+            <span class="skill">ERP / MES 系统集成</span>
+            <span class="skill">AI 产品规划</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>Battery R&amp;D AI Agent Workspace · Product Vision 2026</div>
+    <div><a href="index.html">返回平台 Demo</a></div>
+  </footer>
+
+  <script>
+    const tabs = document.querySelectorAll('.agent-tab');
+    const panels = document.querySelectorAll('.agent-panel');
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const id = tab.dataset.agent;
+        tabs.forEach((t) => t.classList.toggle('active', t === tab));
+        panels.forEach((p) => p.classList.toggle('active', p.id === `agent-${id}`));
+      });
+    });
+  </script>
+</body>
+</html>
