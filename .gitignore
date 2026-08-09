@@ -1,0 +1,11 @@
+.DS_Store
+.pnpm-store/
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+*.log
+.turbo/
+dist/
+out/
