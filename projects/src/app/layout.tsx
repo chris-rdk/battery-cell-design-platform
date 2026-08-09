@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { StoreProvider } from '@/lib/store';
-import { Sidebar } from '@/components/layout/sidebar';
+import { TopNav } from '@/components/layout/top-nav';
 
 export const metadata: Metadata = {
   title: 'CellForge - 线上电芯设计平台',
@@ -15,11 +15,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" className="dark">
-      <body className="antialiased">
+      <body>
         <StoreProvider>
-          <div className="flex h-screen overflow-hidden">
-            <Sidebar />
-            <main className="flex-1 overflow-auto">{children}</main>
+          <div className="app-shell">
+            <TopNav />
+            <main className="app-main">{children}</main>
           </div>
         </StoreProvider>
       </body>

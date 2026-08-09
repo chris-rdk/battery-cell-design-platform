@@ -36,6 +36,13 @@
     .compare-bar { transition: width 0.6s ease; }
     .pulse-ring { animation: pulse 2s infinite; }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .msg-user { background: rgba(37, 99, 235, 0.12); border: 1px solid rgba(59, 130, 246, 0.25); }
+    .msg-agent { background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; }
+    .agent-btn.active { border-color: rgba(59, 130, 246, 0.5); background: rgba(37, 99, 235, 0.12); color: #93c5fd; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .cursor-blink::after { content: '▍'; animation: blink 1s step-end infinite; margin-left: 2px; color: #60a5fa; }
+    .tool-chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #view-agent { height: calc(100vh - 3.5rem); }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
@@ -96,10 +103,11 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
         智能分析
       </button>
-      <a href="agent-prototype.html" class="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 border-l-3 border-transparent text-teal-300/90 hover:bg-teal-500/10">
+      <div class="px-4 py-2 mt-2 text-[10px] uppercase tracking-wider text-slate-500 font-medium">AI 能力</div>
+      <button onclick="switchView('agent')" data-view="agent" class="nav-item w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 border-l-3 border-transparent text-slate-400">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
         AI Agent 工作台
-      </a>
+      </button>
     </nav>
     <div class="px-4 py-3 mt-4 border-t border-slate-700/60">
       <div class="text-[10px] text-slate-500 mb-2">平台效益</div>
@@ -115,6 +123,7 @@
     <button onclick="switchView('compare')" class="text-slate-400 text-[10px] flex flex-col items-center gap-0.5"><span class="text-lg">📈</span>对比</button>
     <button onclick="switchView('trial')" class="text-slate-400 text-[10px] flex flex-col items-center gap-0.5"><span class="text-lg">⚡</span>试制</button>
     <button onclick="switchView('data')" class="text-slate-400 text-[10px] flex flex-col items-center gap-0.5"><span class="text-lg">🔬</span>数据</button>
+    <button onclick="switchView('agent')" class="text-slate-400 text-[10px] flex flex-col items-center gap-0.5"><span class="text-lg">🤖</span>Agent</button>
   </div>
 
   <!-- Main content -->
@@ -214,6 +223,18 @@
           </div>
           <button onclick="switchView('trial')" class="mt-4 w-full py-2 text-sm bg-blue-600 hover:bg-blue-500 rounded-lg transition">推送新试制任务</button>
         </div>
+      </div>
+
+      <!-- AI Agent entry -->
+      <div class="bg-gradient-to-r from-violet-500/10 to-blue-500/10 border border-violet-500/30 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-blue-600 flex items-center justify-center text-lg">🤖</div>
+          <div>
+            <div class="font-semibold text-sm">AI Agent 工作台</div>
+            <div class="text-xs text-slate-400 mt-0.5">用自然语言驱动层级查询、方案对比、试制推送、PCC/TVC 出报</div>
+          </div>
+        </div>
+        <button onclick="switchView('agent')" class="px-4 py-2 bg-violet-600 hover:bg-violet-500 rounded-lg text-sm font-medium shrink-0">进入工作台 →</button>
       </div>
 
       <!-- Quick chart -->
@@ -551,6 +572,108 @@
       </div>
     </section>
 
+    <!-- AI Agent Workbench -->
+    <section id="view-agent" class="view-panel hidden fade-in flex flex-col -m-4 md:-m-6">
+      <div class="flex flex-1 min-h-0">
+        <!-- Agent selector -->
+        <div class="hidden md:flex w-52 flex-col border-r border-slate-800 bg-slate-900/40 p-3 gap-1 overflow-y-auto shrink-0">
+          <div class="text-[10px] uppercase tracking-wider text-slate-500 px-2 mb-1">选择 Agent</div>
+          <button class="agent-btn active text-left px-3 py-2 rounded-lg text-sm border border-blue-500/40 bg-blue-500/10 text-blue-200" data-agent="auto" onclick="selectAgent('auto')"><div class="font-medium">自动编排</div><div class="text-[11px] text-slate-400">Orchestrator</div></button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="project" onclick="selectAgent('project')">项目管理</button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="design" onclick="selectAgent('design')">电芯设计</button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="compare" onclick="selectAgent('compare')">方案对比</button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="trial" onclick="selectAgent('trial')">试制推送</button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="test" onclick="selectAgent('test')">检测分析</button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="report" onclick="selectAgent('report')">智能报告</button>
+          <button class="agent-btn text-left px-3 py-2 rounded-lg text-sm border border-transparent text-slate-300 hover:bg-slate-800" data-agent="supply" onclick="selectAgent('supply')">齐套/采购</button>
+          <div class="mt-3 pt-3 border-t border-slate-800 px-2">
+            <div class="text-[10px] text-slate-500 mb-2">系统集成</div>
+            <div class="space-y-1 text-[11px] text-slate-400">
+              <div class="flex justify-between"><span>PTO / MES</span><span class="text-emerald-400">Online</span></div>
+              <div class="flex justify-between"><span>PCC / TVC</span><span class="text-emerald-400">Online</span></div>
+              <div class="flex justify-between"><span>ERP / PLM</span><span class="text-emerald-400">Online</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat area -->
+        <div class="flex-1 flex flex-col min-w-0">
+          <div class="px-4 md:px-6 py-3 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+            <div>
+              <h1 class="text-base md:text-lg font-semibold">AI Agent 工作台</h1>
+              <p class="text-xs text-slate-400 mt-0.5">当前：<span id="currentAgentLabel" class="text-blue-300">自动编排</span> · Tool Calling 驱动真实业务动作</p>
+            </div>
+            <div class="flex gap-2">
+              <a href="agent-prototype.html" target="_blank" class="hidden sm:inline text-xs px-3 py-1.5 rounded-lg border border-slate-600 text-slate-400 hover:border-violet-500/50 hover:text-violet-300">完整版 →</a>
+              <button onclick="resetAgentChat()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-600 text-slate-300 hover:border-slate-400">新对话</button>
+            </div>
+          </div>
+
+          <div id="agentChatScroll" class="flex-1 overflow-y-auto px-4 md:px-6 py-4">
+            <div id="agentWelcome" class="max-w-3xl mx-auto py-4 fade-in">
+              <div class="text-center mb-6">
+                <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-violet-500/20 to-blue-500/20 border border-violet-500/30 flex items-center justify-center text-2xl">⚡</div>
+                <h2 class="text-xl font-semibold mb-1">用自然语言驱动电芯研发闭环</h2>
+                <p class="text-sm text-slate-400">数据分散 → 方案难比 → 决策慢 → Agent 自动查询、推荐、推送、出报</p>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-2">
+                <button onclick="agentAsk('展示高能量密度 LFP 280Ah 项目的四级层级结构，并标出当前阶段。')" class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-blue-500/50 text-left text-sm text-slate-300">📁 查看项目四级层级</button>
+                <button onclick="agentAsk('对比 LFP-A3-v1 / LFP-A3-v2 / NCM-B2-v1 的关键检测指标，并给出推荐方案。')" class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-blue-500/50 text-left text-sm text-slate-300">📈 多方案对比推荐</button>
+                <button onclick="agentAsk('将 LFP-A3-v2 方案一键推送至 PTO/MES 试制，并同步项目看板。')" class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-blue-500/50 text-left text-sm text-slate-300">⚡ 一键推送试制</button>
+                <button onclick="agentAsk('拉取 LFP-A3-v2 批次的 PCC/TVC 数据，并生成容量衰减与 DCIR 报表。')" class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-blue-500/50 text-left text-sm text-slate-300">🔬 PCC/TVC 采集出报</button>
+                <button onclick="agentAsk('检查 LFP-A3-v2 试制物料齐套情况，缺口同步 PMC 与采购。')" class="p-3 rounded-xl bg-slate-900/40 border border-slate-800 hover:border-slate-600 text-left text-sm text-slate-400">📦 PMC 物料齐套</button>
+                <button onclick="agentAsk('告诉我当前所有研发项目风险。')" class="p-3 rounded-xl bg-slate-900/40 border border-slate-800 hover:border-slate-600 text-left text-sm text-slate-400">⚠️ 研发项目风险雷达</button>
+              </div>
+            </div>
+            <div id="agentMessages" class="max-w-3xl mx-auto space-y-4"></div>
+          </div>
+
+          <div class="border-t border-slate-800 p-3 md:p-4 shrink-0">
+            <div class="max-w-3xl mx-auto">
+              <div id="agentToolTrail" class="hidden mb-2 flex flex-wrap gap-1.5"></div>
+              <div class="flex gap-2 items-end">
+                <textarea id="agentInput" rows="1" placeholder="例如：把设计冻结阶段 LFP 组最优方案推送到 MES，并创建 TVC 循环测试计划…" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-4 py-3 text-sm resize-none focus:outline-none focus:border-blue-500 placeholder-slate-500 max-h-32" onkeydown="handleAgentKey(event)"></textarea>
+                <button onclick="sendAgentMessage()" class="px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold shrink-0">发送</button>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">Demo 模式：本地模拟 Agent + Tool Calling，不调用真实大模型</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Context panel -->
+        <div class="hidden xl:block w-72 border-l border-slate-800 bg-slate-900/30 p-4 overflow-y-auto shrink-0">
+          <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-3">执行上下文</div>
+          <div class="space-y-3 text-sm">
+            <div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700">
+              <div class="text-xs text-slate-400 mb-1">层级定位</div>
+              <div id="ctxHierarchy" class="text-[11px] text-slate-300 leading-relaxed">项目 / 阶段 / 组别 / 方案</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700">
+              <div class="text-xs text-slate-400 mb-1">路由状态</div>
+              <div id="ctxRoute" class="text-blue-300 text-xs">等待用户输入</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700">
+              <div class="text-xs text-slate-400 mb-1">已调用工具</div>
+              <div id="ctxTools" class="text-slate-300 text-xs space-y-1">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700">
+              <div class="text-xs text-slate-400 mb-1">关联对象</div>
+              <div id="ctxObjects" class="text-slate-300 text-xs">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700">
+              <div class="text-xs text-slate-400 mb-2">快捷跳转</div>
+              <div class="space-y-1.5">
+                <button onclick="switchView('hierarchy')" class="w-full text-left text-xs px-2 py-1.5 rounded bg-slate-900/50 hover:bg-slate-900 text-slate-300">层级管理 →</button>
+                <button onclick="switchView('compare')" class="w-full text-left text-xs px-2 py-1.5 rounded bg-slate-900/50 hover:bg-slate-900 text-slate-300">方案对比 →</button>
+                <button onclick="switchView('trial')" class="w-full text-left text-xs px-2 py-1.5 rounded bg-slate-900/50 hover:bg-slate-900 text-slate-300">试制推送 →</button>
+                <button onclick="switchView('report')" class="w-full text-left text-xs px-2 py-1.5 rounded bg-slate-900/50 hover:bg-slate-900 text-slate-300">可视化报表 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 </div>
 
@@ -861,6 +984,266 @@ function initCharts() {
   });
 
   updateReportChart('capacity');
+}
+
+// ─── AI Agent Workbench ───
+const agentMeta = {
+  auto: { label: '自动编排' },
+  project: { label: '项目管理 Agent' },
+  design: { label: '电芯设计 Agent' },
+  compare: { label: '方案对比 Agent' },
+  trial: { label: '试制推送 Agent' },
+  test: { label: '检测分析 Agent' },
+  report: { label: '智能报告 Agent' },
+  supply: { label: '齐套/采购 Agent' }
+};
+
+const agentScenarios = [
+  {
+    keys: ['四级', '层级', '阶段', '组别', '280Ah', '项目结构'],
+    agent: 'project',
+    tools: ['项目层级 API', '阶段节点库', '方案库'],
+    objects: '高能量密度 LFP 280Ah',
+    hierarchy: 'LFP 280Ah → 设计冻结 → 磷酸铁锂组 → LFP-A3-v2（当前）',
+    steps: [
+      { type: 'tool', text: '读取四级层级：项目 / 阶段 / 组别 / 方案…' },
+      { type: 'answer', html: `<div class="space-y-3 text-sm">
+        <div class="text-blue-300 font-medium">高能量密度 LFP 280Ah 项目</div>
+        <div class="space-y-2 text-xs">
+          <div class="p-2 rounded bg-slate-900/60 border border-slate-700"><span class="text-slate-500">项目层</span><div class="text-slate-200 mt-0.5">目标 ≥180Wh/kg · 预算 ¥850万 · 2025.07–2026.07</div></div>
+          <div class="p-2 rounded bg-blue-500/10 border border-blue-500/40"><span class="text-blue-300">阶段层 · 当前</span><div class="text-slate-200 mt-0.5">设计冻结（已完成：项目批准 → 方案批准）</div></div>
+          <div class="p-2 rounded bg-slate-900/60 border border-slate-700"><span class="text-slate-500">组别层</span><div class="text-slate-200 mt-0.5">磷酸铁锂组 · 三元组 · 钠电组</div></div>
+          <div class="p-2 rounded bg-slate-900/60 border border-slate-700"><span class="text-slate-500">方案层</span><div class="text-slate-200 mt-0.5">LFP-A3-v1 / <span class="text-blue-300">LFP-A3-v2</span> / LFP-A3-v3</div></div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="agentAsk('对比 LFP-A3-v1 / LFP-A3-v2 / NCM-B2-v1 的关键检测指标，并给出推荐方案。')" class="text-xs px-3 py-1.5 rounded-lg bg-violet-500/20 text-violet-200 border border-violet-500/40">对比组内方案</button>
+          <button onclick="switchView('hierarchy')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-700 text-slate-200">打开层级管理</button>
+        </div></div>` }
+    ]
+  },
+  {
+    keys: ['推送', '试制', 'PTO', 'MES', '一键'],
+    agent: 'trial',
+    tools: ['方案评审状态', 'PTO API', 'MES API', '项目看板'],
+    objects: '工单 PTO-20260809-018 · LFP-A3-v2',
+    hierarchy: 'LFP 280Ah → 设计冻结 → 磷酸铁锂组 → LFP-A3-v2',
+    steps: [
+      { type: 'think', text: '校验方案评审状态：已通过，允许推送' },
+      { type: 'tool', text: '组装推送包：BOM + 防错规则 + 工艺阈值 + 检测计划' },
+      { type: 'tool', text: '调用 PTO/MES API 下发，回写项目看板…' },
+      { type: 'answer', html: `<div class="space-y-3 text-sm">
+        <p class="text-emerald-300 font-medium">✓ 推送成功 · 设计端 → 试制端闭环已建立</p>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-900/60 p-2 rounded-lg"><div class="text-slate-500">工单号</div><div>PTO-20260809-018</div></div>
+          <div class="bg-slate-900/60 p-2 rounded-lg"><div class="text-slate-500">试制数量</div><div>48 电芯</div></div>
+          <div class="bg-slate-900/60 p-2 rounded-lg"><div class="text-slate-500">附加信息</div><div>BOM + 投料防错</div></div>
+          <div class="bg-slate-900/60 p-2 rounded-lg"><div class="text-slate-500">检测计划</div><div>PCC 12项 + TVC 8项</div></div>
+        </div>
+        <button onclick="switchView('trial')" class="text-xs px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40">查看试制看板 →</button>
+      </div>` }
+    ]
+  },
+  {
+    keys: ['PCC', 'TVC', '实时', '采集', '容量衰减', 'DCIR', '拉取'],
+    agent: 'test',
+    tools: ['PCC API', 'TVC API', '数据治理管道', '报表模板'],
+    objects: '批次 BT-202608 · LFP-A3-v2 · 48 电芯',
+    hierarchy: 'LFP 280Ah → 设计冻结 → LFP-A3-v2 / BT-202608',
+    steps: [
+      { type: 'tool', text: 'PCC：拉取过程控制数据并校验…' },
+      { type: 'tool', text: 'TVC：同步充放电 / 内阻 / 气密 / 电性能…' },
+      { type: 'answer', html: `<div class="space-y-3 text-sm">
+        <p class="text-cyan-300 font-medium">批次数据已就绪 · 秒级可查</p>
+        <ul class="text-xs text-slate-300 space-y-1 list-disc pl-4">
+          <li>容量衰减：800cyc 保持率 92.1%（LFP-A3-v2）</li>
+          <li>DCIR：随循环上升斜率低于 v1（优）</li>
+          <li>异常：2 枚电芯气密临界，已标记复核</li>
+        </ul>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="agentAsk('生成 A 项目电芯测试报告')" class="text-xs px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200">一键生成报告</button>
+          <button onclick="switchView('data')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-700 text-slate-200">查看实时数据 →</button>
+        </div></div>` }
+    ]
+  },
+  {
+    keys: ['对比', '推荐', '1000', '预测', '首次效率', '循环寿命', '倍率'],
+    agent: 'compare',
+    tools: ['检测结果库', '对比引擎', '性能预测模型'],
+    objects: 'LFP-A3-v1 / LFP-A3-v2 / NCM-B2-v1',
+    hierarchy: '跨组别对比 · LFP 组 + NCM 组',
+    steps: [
+      { type: 'tool', text: '抽取关键指标：首次效率 / 循环寿命 / 倍率性能…' },
+      { type: 'tool', text: '运行性能预测模型（至 1000 次循环）…' },
+      { type: 'answer', html: `<div class="space-y-3 text-sm">
+        <table class="w-full text-xs text-left"><thead class="text-slate-400"><tr><th class="py-1.5">方案</th><th>首次效率</th><th>循环@800</th><th>综合</th></tr></thead>
+        <tbody class="text-slate-300">
+          <tr class="border-t border-slate-700 bg-emerald-500/10"><td class="py-1.5 text-emerald-300">LFP-A3-v2 ★</td><td>96.8%</td><td>92.1%</td><td>92.4</td></tr>
+          <tr class="border-t border-slate-700"><td class="py-1.5">LFP-A3-v1</td><td>95.2%</td><td>90.8%</td><td>87.1</td></tr>
+          <tr class="border-t border-slate-700"><td class="py-1.5">NCM-B2-v1</td><td>94.5%</td><td>88.3%</td><td>84.6</td></tr>
+        </tbody></table>
+        <p class="text-xs"><span class="text-emerald-300">推荐 LFP-A3-v2</span>：循环寿命与首次效率综合最优；预测 1000cyc 保持约 89.8%。</p>
+        <button onclick="switchView('compare')" class="text-xs px-3 py-1.5 rounded-lg bg-violet-500/20 text-violet-200">打开方案对比 →</button>
+      </div>` }
+    ]
+  },
+  {
+    keys: ['齐套', 'PMC', '缺口', '物料'],
+    agent: 'supply',
+    tools: ['BOM 解析', 'ERP API', 'WMS API'],
+    objects: 'LFP-A3-v2 试制齐套',
+    hierarchy: '试制工单 PTO-20260809-018',
+    steps: [
+      { type: 'tool', text: 'BOM × ERP/WMS 齐套校验…' },
+      { type: 'answer', html: `<div class="space-y-2 text-sm">
+        <p class="text-amber-300 font-medium">齐套结果：部分缺口</p>
+        <table class="w-full text-xs"><tbody class="text-slate-300">
+          <tr class="border-b border-slate-700"><td class="py-1">LFP 粉</td><td>需求 20t</td><td class="text-rose-300">缺 5t</td></tr>
+          <tr class="border-b border-slate-700"><td class="py-1">电解液</td><td>需求 8t</td><td class="text-emerald-300">齐套</td></tr>
+          <tr><td class="py-1">隔膜</td><td>需求 40万㎡</td><td class="text-amber-300">紧张</td></tr>
+        </tbody></table>
+        <p class="text-xs text-slate-400">已同步 PMC，建议采购提前释放 LFP 粉订单。</p>
+      </div>` }
+    ]
+  },
+  {
+    keys: ['测试报告', '生成', '报告'],
+    agent: 'report',
+    tools: ['检测数据库', '图表引擎', '报告模板'],
+    objects: 'A 项目 · LFP-A3-v2 / BT-202608',
+    hierarchy: 'LFP 280Ah → 设计冻结 → LFP-A3-v2',
+    steps: [
+      { type: 'tool', text: '套用模板：容量衰减 / dQ/dV / DCIR vs 循环…' },
+      { type: 'answer', html: `<div class="space-y-2 text-sm">
+        <p class="text-amber-300 font-medium">✓ 检测报告已生成 · 约 2.8 分钟（原 4–6 小时）</p>
+        <ol class="list-decimal pl-5 text-xs text-slate-300 space-y-1">
+          <li>项目背景与方案信息</li><li>测试条件（PCC/TVC）</li><li>性能结果与图表</li><li>异常分析</li><li>改进建议</li>
+        </ol>
+        <button onclick="switchView('report')" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200">查看可视化报表 →</button>
+      </div>` }
+    ]
+  },
+  {
+    keys: ['项目风险', '风险雷达', '研发项目风险'],
+    agent: 'project',
+    tools: ['项目状态', 'MES 进度', '实验进度'],
+    objects: '在研 12 项目',
+    hierarchy: '跨项目风险视图',
+    steps: [
+      { type: 'tool', text: '聚合阶段延期、试制阻塞、物料风险…' },
+      { type: 'answer', html: `<div class="space-y-2 text-sm">
+        <div class="p-3 rounded-lg border border-rose-500/40 bg-rose-500/10 text-xs">
+          <div class="text-rose-300 font-medium">高风险 · LFP 280Ah</div>
+          <div class="text-slate-300 mt-1">循环测试延期 10 天 → 量产批准节点承压</div>
+        </div>
+        <div class="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs text-slate-300">中风险 · NCM-4680：材料到货延迟 3 天</div>
+      </div>` }
+    ]
+  }
+];
+
+let currentAgent = 'auto';
+let agentBusy = false;
+
+function selectAgent(id) {
+  currentAgent = id;
+  document.getElementById('currentAgentLabel').textContent = agentMeta[id].label;
+  document.querySelectorAll('.agent-btn').forEach(btn => {
+    const on = btn.dataset.agent === id;
+    btn.classList.toggle('active', on);
+    btn.classList.toggle('border-blue-500/40', on);
+    btn.classList.toggle('bg-blue-500/10', on);
+    btn.classList.toggle('text-blue-200', on);
+    btn.classList.toggle('border-transparent', !on);
+  });
+}
+
+function resetAgentChat() {
+  document.getElementById('agentMessages').innerHTML = '';
+  document.getElementById('agentWelcome').classList.remove('hidden');
+  document.getElementById('agentToolTrail').classList.add('hidden');
+  document.getElementById('agentToolTrail').innerHTML = '';
+  setAgentContext('等待用户输入', '—', '—', '项目 / 阶段 / 组别 / 方案');
+}
+
+function setAgentContext(route, toolsHtml, objects, hierarchy) {
+  document.getElementById('ctxRoute').textContent = route;
+  document.getElementById('ctxTools').innerHTML = toolsHtml;
+  document.getElementById('ctxObjects').textContent = objects;
+  if (hierarchy) document.getElementById('ctxHierarchy').textContent = hierarchy;
+}
+
+function handleAgentKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAgentMessage(); }
+}
+
+function agentAsk(text) {
+  document.getElementById('agentInput').value = text;
+  sendAgentMessage();
+}
+
+function matchAgentScenario(text) {
+  const forced = currentAgent !== 'auto' ? currentAgent : null;
+  let best = null, score = -1;
+  for (const s of agentScenarios) {
+    let sc = 0;
+    for (const k of s.keys) if (text.includes(k)) sc++;
+    if (forced && s.agent === forced) sc += 0.5;
+    if (sc > score) { score = sc; best = s; }
+  }
+  if (score <= 0) {
+    return {
+      agent: 'auto', tools: ['Orchestrator'], objects: '—',
+      hierarchy: '项目 / 阶段 / 组别 / 方案',
+      steps: [{ type: 'answer', html: '<p class="text-sm text-slate-300">可尝试：查看四级层级、方案对比推荐、推送试制、PCC/TVC 采集出报、物料齐套、项目风险雷达。点击上方快捷指令即可体验。</p>' }]
+    };
+  }
+  return best;
+}
+
+function appendAgentMessage(role, content, opts = {}) {
+  document.getElementById('agentWelcome')?.classList.add('hidden');
+  const box = document.getElementById('agentMessages');
+  const el = document.createElement('div');
+  el.className = `fade-in rounded-xl px-4 py-3 ${role === 'user' ? 'msg-user ml-8' : 'msg-agent mr-4'}`;
+  if (role === 'user') {
+    el.innerHTML = `<div class="text-[11px] text-blue-400/80 mb-1">业务用户</div><div class="text-sm">${escapeAgentHtml(content)}</div>`;
+  } else {
+    el.innerHTML = `<div class="text-[11px] text-slate-400 mb-1">${opts.label || 'Agent'}</div><div class="agent-body text-sm">${content}</div>`;
+  }
+  box.appendChild(el);
+  document.getElementById('agentChatScroll').scrollTop = document.getElementById('agentChatScroll').scrollHeight;
+  return el;
+}
+
+function escapeAgentHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function sendAgentMessage() {
+  if (agentBusy) return;
+  const input = document.getElementById('agentInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  agentBusy = true;
+  appendAgentMessage('user', text);
+  const scenario = matchAgentScenario(text);
+  const label = agentMeta[scenario.agent]?.label || 'Agent';
+  setAgentContext(`路由 → ${label}`, scenario.tools.map(t => `<div>· ${t}</div>`).join(''), scenario.objects, scenario.hierarchy);
+  const trail = document.getElementById('agentToolTrail');
+  trail.classList.remove('hidden');
+  trail.innerHTML = scenario.tools.map(t => `<span class="tool-chip text-[11px] px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-amber-200/90">${t}</span>`).join('');
+  const thinking = appendAgentMessage('agent', '<span class="cursor-blink text-slate-400">正在编排…</span>', { label });
+  for (const step of scenario.steps) {
+    await new Promise(r => setTimeout(r, step.type === 'answer' ? 450 : 650));
+    if (step.type === 'think' || step.type === 'tool') {
+      thinking.querySelector('.agent-body').innerHTML = `<span class="text-slate-400">${step.text}</span><span class="cursor-blink"></span>`;
+    } else {
+      thinking.querySelector('.agent-body').innerHTML = step.html;
+    }
+    document.getElementById('agentChatScroll').scrollTop = document.getElementById('agentChatScroll').scrollHeight;
+  }
+  agentBusy = false;
 }
 
 // ─── Init ───

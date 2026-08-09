@@ -53,8 +53,8 @@ export function Dashboard() {
   const activeWorkOrders = workOrders.filter((wo) => wo.status === 'in_production' || wo.status === 'pushed').length;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
-      <div className="h-14 flex items-center justify-between px-6 border-b border-border flex-shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+      <div className="h-14 flex items-center justify-between px-6 border-b border-white/10 flex-shrink-0">
         <div>
           <h1 className="text-lg font-bold text-foreground">工作台</h1>
           <p className="text-[11px] text-muted-foreground">电芯设计平台总览</p>
@@ -68,7 +68,7 @@ export function Dashboard() {
       <div className="flex-1 overflow-y-auto p-6 space-y-6 max-w-7xl mx-auto w-full">
         {/* Stats */}
         <div className="grid grid-cols-4 gap-4">
-          <Link href="/projects" className="p-4 rounded-xl bg-card border border-border hover:border-primary/30 transition-colors">
+          <Link href="/projects" className="p-4 rounded-xl glass-panel hover:border-primary/30 transition-colors">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-8 h-8 rounded-lg bg-blue-500/15 flex items-center justify-center">
                 <FolderKanban className="w-4 h-4 text-blue-400" />
@@ -79,7 +79,7 @@ export function Dashboard() {
             <div className="text-[10px] text-blue-400 mt-1">{activeProjects} 个进行中</div>
           </Link>
 
-          <div className="p-4 rounded-xl bg-card border border-border">
+          <div className="p-4 rounded-xl glass-panel">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
                 <Battery className="w-4 h-4 text-primary" />
@@ -90,7 +90,7 @@ export function Dashboard() {
             <div className="text-[10px] text-muted-foreground mt-1">总能量 {Math.round(totalEnergy)} Wh</div>
           </div>
 
-          <Link href="/trial" className="p-4 rounded-xl bg-card border border-border hover:border-primary/30 transition-colors">
+          <Link href="/trial" className="p-4 rounded-xl glass-panel hover:border-primary/30 transition-colors">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center">
                 <Send className="w-4 h-4 text-amber-400" />
@@ -101,7 +101,7 @@ export function Dashboard() {
             <div className="text-[10px] text-amber-400 mt-1">{activeWorkOrders} 个进行中</div>
           </Link>
 
-          <Link href="/reports" className="p-4 rounded-xl bg-card border border-border hover:border-primary/30 transition-colors">
+          <Link href="/reports" className="p-4 rounded-xl glass-panel hover:border-primary/30 transition-colors">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-8 h-8 rounded-lg bg-green-500/15 flex items-center justify-center">
                 <Gauge className="w-4 h-4 text-green-400" />
@@ -114,7 +114,7 @@ export function Dashboard() {
         </div>
 
       {/* Chemistry distribution */}
-      <div className="p-4 rounded-xl bg-card border border-border">
+      <div className="p-4 rounded-xl glass-panel">
         <h3 className="text-sm font-semibold text-foreground mb-3">化学体系分布</h3>
         <div className="flex gap-3">
           {Object.entries(chemistryCounts).map(([chem, count]) => (
@@ -128,8 +128,8 @@ export function Dashboard() {
       </div>
 
       {/* Design List */}
-      <div className="rounded-xl bg-card border border-border overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-border">
+      <div className="rounded-xl glass-panel overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b border-white/10">
           <h3 className="text-sm font-semibold text-foreground">设计方案</h3>
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />

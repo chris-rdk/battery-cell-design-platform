@@ -85,21 +85,31 @@ function designRecommendation(params: Record<string, string>): SkillResult {
     }
   }
 
-  // 收集所有方案的性能数据，供 LLM 推理
+  // 收集所有方案的性能数据，供 LLM 推理（字段与 API prompt 对齐）
   const designData = allDesigns.map((d: CellDesign) => {
     const perf = calculatePerformance(d);
+    const dims = d.dimensions;
+    const dimensions =
+      d.formFactor === 'cylindrical'
+        ? `Φ${dims.diameter}×${dims.height} mm`
+        : `${dims.length}×${dims.width}×${dims.thickness} mm`;
     return {
       name: d.name,
       chemistry: d.chemistry,
       formFactor: d.formFactor,
-      energyDensity: `${perf.energyDensityWhKg.toFixed(0)} Wh/kg`,
-      volumetricEnergyDensity: `${perf.volumetricDensityWhL.toFixed(0)} Wh/L`,
-      cycleLife: `${perf.cycleLife} 次`,
-      maxChargeRate: `${d.maxChargeRate}C`,
-      maxDischargeRate: `${d.maxDischargeRate}C`,
-      nominalCapacity: `${d.nominalCapacity} Ah`,
-      nominalVoltage: `${d.nominalVoltage}V`,
-      operatingTemp: `${d.operatingTempMin}~${d.operatingTempMax}°C`,
+      dimensions,
+      nominalCapacity: d.nominalCapacity,
+      nominalVoltage: d.nominalVoltage,
+      energyDensityWhKg: Number(perf.energyDensityWhKg.toFixed(0)),
+      volumetricDensityWhL: Number(perf.volumetricDensityWhL.toFixed(0)),
+      cycleLife: perf.cycleLife,
+      maxChargeRate: d.maxChargeRate,
+      maxDischargeRate: d.maxDischargeRate,
+      operatingTempMin: d.operatingTempMin,
+      operatingTempMax: d.operatingTempMax,
+      cathodeMaterial: d.cathodeMaterial,
+      anodeMaterial: d.anodeMaterial,
+      estimatedCost: Number((perf.energyWh * 0.6).toFixed(0)),
     };
   });
 
@@ -115,16 +125,32 @@ function designRecommendation(params: Record<string, string>): SkillResult {
 // 2. 性能分析技能
 function performanceAnalysis(params: Record<string, string>): SkillResult {
   const scope = params.scope || '全部';
-  let designs = PRESET_DESIGNS;
+  let designs: CellDesign[] = PRESET_DESIGNS;
+  if (params._designs) {
+    try {
+      designs = JSON.parse(params._designs);
+    } catch {
+      // keep preset
+    }
+  }
 
   if (scope !== '全部') {
-    if (['LFP', 'NMC', 'NCA', 'LCO', 'LTO'].includes(scope.toUpperCase())) {
+    if (['LFP', 'NMC', 'NCA', 'LCO', 'LTO', 'NA'].includes(scope.toUpperCase())) {
       designs = designs.filter((d: CellDesign) => d.chemistry === scope.toUpperCase());
     } else if (scope.includes('圆柱')) {
       designs = designs.filter((d: CellDesign) => d.formFactor === 'cylindrical');
     } else if (scope.includes('方形')) {
       designs = designs.filter((d: CellDesign) => d.formFactor === 'prismatic');
     }
+  }
+
+  if (designs.length === 0) {
+    return {
+      type: 'text',
+      title: `性能分析 - ${scope}`,
+      content: `未找到匹配「${scope}」的设计方案，请换一个范围再试（如全部、LFP、NMC、圆柱）。`,
+      metadata: { scope, count: '0' },
+    };
   }
 
   const rows = designs.map((d: CellDesign) => {
@@ -140,14 +166,14 @@ function performanceAnalysis(params: Record<string, string>): SkillResult {
   });
 
   const avgEnergyDensity = designs.reduce((sum: number, d: CellDesign) => sum + calculatePerformance(d).energyDensityWhKg, 0) / designs.length;
-  const best = designs.reduce((best: CellDesign, d: CellDesign) =>
-    calculatePerformance(d).energyDensityWhKg > calculatePerformance(best as CellDesign).energyDensityWhKg ? d : best
+  const best = designs.reduce((bestDesign: CellDesign, d: CellDesign) =>
+    calculatePerformance(d).energyDensityWhKg > calculatePerformance(bestDesign).energyDensityWhKg ? d : bestDesign
   );
 
   return {
     type: 'table',
     title: `性能分析 - ${scope}方案`,
-    content: `共分析 ${designs.length} 个方案\n- 平均能量密度：${avgEnergyDensity.toFixed(0)} Wh/kg\n- 最优方案：${(best as CellDesign).name}（${calculatePerformance(best as CellDesign).energyDensityWhKg.toFixed(0)} Wh/kg）`,
+    content: `共分析 ${designs.length} 个方案\n- 平均能量密度：${avgEnergyDensity.toFixed(0)} Wh/kg\n- 最优方案：${best.name}（${calculatePerformance(best).energyDensityWhKg.toFixed(0)} Wh/kg）`,
     data: rows,
     metadata: { scope, count: String(designs.length) },
   };
@@ -156,12 +182,19 @@ function performanceAnalysis(params: Record<string, string>): SkillResult {
 // 3. 成本估算技能
 function costEstimation(params: Record<string, string>): SkillResult {
   const scope = params.scope || '全部方案';
-  let designs = PRESET_DESIGNS;
+  let designs: CellDesign[] = PRESET_DESIGNS;
+  if (params._designs) {
+    try {
+      designs = JSON.parse(params._designs);
+    } catch {
+      // keep preset
+    }
+  }
 
   if (scope.includes('LFP')) designs = designs.filter((d: CellDesign) => d.chemistry === 'LFP');
   else if (scope.includes('NMC')) designs = designs.filter((d: CellDesign) => d.chemistry === 'NMC');
 
-  const materialCosts: Record<string, number> = { LFP: 0.45, NMC: 0.72, NCA: 0.78, LCO: 0.95, LTO: 1.20 };
+  const materialCosts: Record<string, number> = { LFP: 0.45, NMC: 0.72, NCA: 0.78, LCO: 0.95, LTO: 1.20, NA: 0.38 };
   const rows = designs.map((d: CellDesign) => {
     const perf = calculatePerformance(d);
     const costPerWh = materialCosts[d.chemistry] || 0.6;
@@ -240,7 +273,14 @@ function dataQuery(params: Record<string, string>): SkillResult {
       orderNo: wo.orderNo,
       scheme: wo.schemeName,
       quantity: String(wo.quantity),
-      status: wo.status === 'in_production' ? '试制中' : wo.status === 'pushed' ? '已推送' : wo.status === 'pending' ? '待推送' : wo.status,
+      status:
+        wo.status === 'in_production' ? '试制中'
+        : wo.status === 'pushed' ? '已推送'
+        : wo.status === 'pending' ? '待推送'
+        : wo.status === 'completed' ? '已完成'
+        : wo.status === 'failed' ? '失败'
+        : wo.status === 'on_hold' ? '暂停'
+        : wo.status,
     }));
     const active = workOrders.filter((wo: { status: string }) => wo.status === 'in_production').length;
     return { type: 'table', title: '试制工单', content: `共 ${workOrders.length} 个工单，${active} 个试制中`, data: rows };

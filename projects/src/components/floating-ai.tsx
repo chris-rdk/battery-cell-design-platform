@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Bot, X, Send, Sparkles, Minus, ChevronDown } from 'lucide-react';
+import { Bot, X, Send, Sparkles, Minus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { agentSkills, type SkillResult } from '@/lib/agent-skills';
 import { useStore } from '@/lib/store';
+import { consumeAgentSSE } from '@/lib/sse';
 import { MarkdownRenderer } from '@/components/markdown-renderer';
 
 interface Message {
@@ -47,7 +48,7 @@ export function FloatingAI() {
         id: 'welcome',
         role: 'assistant',
         content: '你好！我是 CellForge AI 助手，专注于电芯设计领域的智能分析。我可以帮你：\n\n- 🎯 **设计推荐** - 根据需求推荐最优方案\n- 📊 **性能分析** - 分析电芯性能数据\n- 💰 **成本估算** - BOM成本分析\n- ⚙️ **工艺优化** - 工艺参数建议\n- 📋 **数据查询** - 项目/工单/检测数据\n- 🔬 **体系对比** - 化学体系对比\n- 📉 **衰减分析** - 循环衰减机制\n\n你可以直接提问，或点击下方的技能快捷按钮。',
-        timestamp: Date.now(),
+        timestamp: 0,
       }]);
     }
   }, [isOpen, messages.length]);
@@ -55,11 +56,13 @@ export function FloatingAI() {
   const sendMessage = async (text: string) => {
     if (!text.trim() || isLoading) return;
 
+    const userId = `u-${messages.length}-${text.length}`;
+    const assistantId = `a-${messages.length}-${text.length}`;
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: userId,
       role: 'user',
       content: text,
-      timestamp: Date.now(),
+      timestamp: messages.length + 1,
     };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
@@ -81,82 +84,73 @@ export function FloatingAI() {
 
       if (!response.ok || !response.body) throw new Error('请求失败');
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
       let fullContent = '';
       let skillResult: SkillResult | undefined;
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: 'assistant', content: '', timestamp: messages.length + 2 },
+      ]);
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      await consumeAgentSSE(response.body, {
+        onContent: (chunk) => {
+          fullContent += chunk;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, content: fullContent, skillResult: skillResult || m.skillResult }
+                : m
+            )
+          );
+        },
+        onSkillResult: (parsed) => {
+          skillResult = {
+            skillId: String(parsed.skillId || ''),
+            title: String(parsed.title || ''),
+            type: (parsed.resultType as SkillResult['type']) || 'text',
+            data: parsed.data as Record<string, unknown>[] | undefined,
+            metadata: parsed.metadata as Record<string, string> | undefined,
+            actionType: parsed.actionType as string | undefined,
+            summary: parsed.summary as string | undefined,
+            content: String(parsed.summary || parsed.content || ''),
+          };
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, skillResult } : m))
+          );
+        },
+      });
 
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n');
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            if (data === '[DONE]') continue;
-            try {
-              const parsed = JSON.parse(data);
-              if (parsed.type === 'skill_result') {
-                skillResult = {
-                  skillId: parsed.skillId,
-                  title: parsed.title,
-                  type: parsed.resultType,
-                  data: parsed.data,
-                  metadata: parsed.metadata,
-                  actionType: parsed.actionType,
-                  summary: parsed.summary,
-                  content: parsed.summary || '',
-                };
-                continue;
-              }
-              if (parsed.content) {
-                fullContent += parsed.content;
-                setMessages(prev => {
-                  const updated = [...prev];
-                  const lastMsg = updated[updated.length - 1];
-                  if (lastMsg?.role === 'assistant') {
-                    lastMsg.content = fullContent;
-                    if (skillResult) lastMsg.skillResult = skillResult;
-                  } else {
-                    updated.push({
-                      id: (Date.now() + 1).toString(),
-                      role: 'assistant',
-                      content: fullContent,
-                      skillResult,
-                      timestamp: Date.now(),
-                    });
-                  }
-                  return [...updated];
-                });
-              }
-            } catch {
-              // skip invalid JSON
-            }
-          }
-        }
-      }
-
-      // If no streaming content, use skill result directly
       if (!fullContent && skillResult) {
-        setMessages(prev => [...prev, {
-          id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: skillResult.content,
-          skillResult,
-          timestamp: Date.now(),
-        }]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, content: skillResult!.content, skillResult }
+              : m
+          )
+        );
       }
     } catch {
-      // Fallback: show error message if API fails
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: '抱歉，AI 服务暂时不可用。请稍后重试，或尝试使用快捷技能按钮。',
-        timestamp: Date.now(),
-      }]);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant' && !last.content) {
+          return prev.map((m, i) =>
+            i === prev.length - 1
+              ? {
+                  ...m,
+                  content: '抱歉，AI 服务暂时不可用。请稍后重试，或尝试使用快捷技能按钮。',
+                }
+              : m
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: `${assistantId}-err`,
+            role: 'assistant',
+            content: '抱歉，AI 服务暂时不可用。请稍后重试，或尝试使用快捷技能按钮。',
+            timestamp: messages.length + 3,
+          },
+        ];
+      });
     } finally {
       setIsLoading(false);
     }
@@ -178,10 +172,10 @@ export function FloatingAI() {
 
   const clearChat = () => {
     setMessages([{
-      id: 'welcome-' + Date.now(),
+      id: 'welcome-cleared',
       role: 'assistant',
       content: '对话已清空。请问有什么可以帮你的？',
-      timestamp: Date.now(),
+      timestamp: 0,
     }]);
   };
 
@@ -254,7 +248,7 @@ export function FloatingAI() {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex h-[600px] w-[420px] flex-col rounded-2xl border border-border/50 bg-card shadow-2xl shadow-black/40">
+    <div className="glass-panel-strong fixed bottom-6 right-6 z-50 flex h-[600px] w-[420px] flex-col rounded-2xl shadow-2xl shadow-black/40">
       {/* Header */}
       <div className="flex items-center justify-between rounded-t-2xl border-b border-border/50 bg-muted/30 px-4 py-3">
         <div className="flex items-center gap-2">
@@ -272,7 +266,7 @@ export function FloatingAI() {
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="清空对话"
           >
-            <ChevronDown className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
           </button>
           <button
             onClick={() => setIsMinimized(true)}

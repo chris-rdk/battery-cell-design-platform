@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard, FlaskConical, Library, GitCompare, Battery,
-  FolderKanban, Send, FileBarChart, BrainCircuit, Bot,
+  FolderKanban, Send, FileBarChart, BrainCircuit,
 } from 'lucide-react';
 
 const navGroups = [
@@ -35,12 +35,6 @@ const navGroups = [
     items: [
       { href: '/compare', label: '对比分析', icon: GitCompare },
       { href: '/analysis', label: '智能分析', icon: BrainCircuit },
-    ],
-  },
-  {
-    label: 'AI 能力',
-    items: [
-      { href: '/agent', label: 'AI 助手', icon: Bot },
     ],
   },
 ];

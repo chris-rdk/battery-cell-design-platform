@@ -8,57 +8,172 @@ import {
 } from './types';
 
 /* ===== Preset Data ===== */
+type PhaseStatus = Project['phases'][0]['status'];
+
+/** Build 5 standard gate phases; `activeIndex` 0–4 marks current stage (others completed before / pending after). */
+function makePhases(prefix: string, activeIndex: number, startYear = 2025): Phase[] {
+  const defs: Array<{ name: string; type: Phase['type']; criteria: string[] }> = [
+    { name: '项目批准', type: 'project_approval', criteria: ['项目可行性报告', '预算审批'] },
+    { name: '方案批准', type: 'scheme_approval', criteria: ['方案设计报告', '仿真验证结果'] },
+    { name: '设计冻结', type: 'design_freeze', criteria: ['设计评审通过', 'BOM 确认'] },
+    { name: '工艺冻结', type: 'process_freeze', criteria: ['工艺验证报告', 'SPC 分析'] },
+    { name: '量产批准', type: 'mass_production_approval', criteria: ['试制总结报告', '客户确认'] },
+  ];
+  return defs.map((d, i) => {
+    let status: PhaseStatus = 'pending';
+    if (i < activeIndex) status = 'completed';
+    else if (i === activeIndex) status = 'active';
+    const m = String((i % 12) + 1).padStart(2, '0');
+    const m2 = String(((i + 2) % 12) + 1).padStart(2, '0');
+    const y = startYear + Math.floor(i / 6);
+    return {
+      id: `${prefix}-${i + 1}`,
+      name: d.name,
+      type: d.type,
+      status,
+      startDate: `${y}-${m}-01`,
+      endDate: `${y}-${m2}-28`,
+      gateCriteria: d.criteria,
+    };
+  });
+}
+
 export const PRESET_PROJECTS: Project[] = [
   {
-    id: 'proj-1', name: '高比能三元电芯开发', code: 'PRJ-NMC2025A', description: '开发新一代高能量密度 NMC 三元电芯，目标能量密度 >250Wh/kg',
-    status: 'in_progress', target: '能量密度 ≥250Wh/kg，循环寿命 ≥1500次',
-    startDate: '2025-01-15', endDate: '2025-12-31', budget: 2800000, manager: '张工',
+    id: 'proj-1', name: '乘用车 314Ah 方形电芯', code: 'PRJ-PV-314',
+    description: '乘用车主流量产平台，LFP 314Ah 方形铝壳电芯，兼顾能量密度与成本',
+    status: 'in_progress', target: '标称 314Ah，循环 ≥4000 次，通过整车标定',
+    startDate: '2025-01-15', endDate: '2025-12-31', budget: 3200000, manager: '张工',
     teamMembers: ['张工', '李工', '王工', '陈工'],
-    phases: [
-      { id: 'ph-1-1', name: '项目批准', type: 'project_approval', status: 'completed', startDate: '2025-01-15', endDate: '2025-02-01', gateCriteria: ['项目可行性报告', '预算审批'] },
-      { id: 'ph-1-2', name: '方案批准', type: 'scheme_approval', status: 'completed', startDate: '2025-02-01', endDate: '2025-03-15', gateCriteria: ['方案设计报告', '仿真验证结果'] },
-      { id: 'ph-1-3', name: '设计冻结', type: 'design_freeze', status: 'active', startDate: '2025-03-15', endDate: '2025-06-30', gateCriteria: ['设计评审通过', 'BOM 确认'] },
-      { id: 'ph-1-4', name: '工艺冻结', type: 'process_freeze', status: 'pending', startDate: '2025-07-01', endDate: '2025-09-30', gateCriteria: ['工艺验证报告', 'SPC 分析'] },
-      { id: 'ph-1-5', name: '量产批准', type: 'mass_production_approval', status: 'pending', startDate: '2025-10-01', endDate: '2025-12-31', gateCriteria: ['试制总结报告', '客户确认'] },
-    ],
+    phases: makePhases('ph-1', 2, 2025),
     createdAt: '2025-01-15T00:00:00Z',
   },
   {
-    id: 'proj-2', name: '储能专用 LFP 长寿命电芯', code: 'PRJ-LFP2025B', description: '面向大规模储能的磷酸铁锂长寿命电芯开发',
-    status: 'in_progress', target: '循环寿命 ≥6000次，成本 ≤0.4元/Wh',
+    id: 'proj-2', name: '储能 280Ah 长循环电芯', code: 'PRJ-ESS-280',
+    description: '大型储能电站用 LFP 长循环方形电芯，强调日历寿命与系统成本',
+    status: 'in_progress', target: '循环寿命 ≥6000 次，成本 ≤0.4 元/Wh',
     startDate: '2025-03-01', endDate: '2026-03-31', budget: 3500000, manager: '李工',
     teamMembers: ['李工', '赵工', '刘工'],
-    phases: [
-      { id: 'ph-2-1', name: '项目批准', type: 'project_approval', status: 'completed', startDate: '2025-03-01', endDate: '2025-03-20', gateCriteria: ['项目可行性报告', '预算审批'] },
-      { id: 'ph-2-2', name: '方案批准', type: 'scheme_approval', status: 'active', startDate: '2025-03-20', endDate: '2025-06-01', gateCriteria: ['方案设计报告', '仿真验证结果'] },
-      { id: 'ph-2-3', name: '设计冻结', type: 'design_freeze', status: 'pending', startDate: '2025-06-01', endDate: '2025-09-30', gateCriteria: ['设计评审通过', 'BOM 确认'] },
-      { id: 'ph-2-4', name: '工艺冻结', type: 'process_freeze', status: 'pending', startDate: '2025-10-01', endDate: '2026-01-31', gateCriteria: ['工艺验证报告', 'SPC 分析'] },
-      { id: 'ph-2-5', name: '量产批准', type: 'mass_production_approval', status: 'pending', startDate: '2026-02-01', endDate: '2026-03-31', gateCriteria: ['试制总结报告', '客户确认'] },
-    ],
+    phases: makePhases('ph-2', 1, 2025),
     createdAt: '2025-03-01T00:00:00Z',
   },
   {
-    id: 'proj-3', name: '钠离子电池预研', code: 'PRJ-NA2025C', description: '钠离子电池技术预研，探索层状氧化物与普鲁士蓝两条技术路线',
+    id: 'proj-3', name: '钠离子储能预研', code: 'PRJ-NA-ESS',
+    description: '钠离子电芯储能场景预研，层状氧化物 / 普鲁士蓝正极路线并行',
     status: 'planning', target: '能量密度 ≥120Wh/kg，完成 A 样验证',
     startDate: '2025-06-01', endDate: '2026-06-30', budget: 1500000, manager: '王工',
     teamMembers: ['王工', '孙工'],
-    phases: [
-      { id: 'ph-3-1', name: '项目批准', type: 'project_approval', status: 'active', startDate: '2025-06-01', endDate: '2025-07-15', gateCriteria: ['技术路线评估', '预算审批'] },
-      { id: 'ph-3-2', name: '方案批准', type: 'scheme_approval', status: 'pending', startDate: '2025-07-15', endDate: '2025-10-01', gateCriteria: ['方案设计报告', '材料筛选结果'] },
-      { id: 'ph-3-3', name: '设计冻结', type: 'design_freeze', status: 'pending', startDate: '2025-10-01', endDate: '2026-01-31', gateCriteria: ['设计评审通过', 'BOM 确认'] },
-      { id: 'ph-3-4', name: '工艺冻结', type: 'process_freeze', status: 'pending', startDate: '2026-02-01', endDate: '2026-04-30', gateCriteria: ['工艺验证报告'] },
-      { id: 'ph-3-5', name: '量产批准', type: 'mass_production_approval', status: 'pending', startDate: '2026-05-01', endDate: '2026-06-30', gateCriteria: ['试制总结报告'] },
-    ],
+    phases: makePhases('ph-3', 0, 2025),
     createdAt: '2025-05-01T00:00:00Z',
+  },
+  {
+    id: 'proj-4', name: '乘用车 4680 大圆柱', code: 'PRJ-PV-4680',
+    description: '乘用车 4680 大圆柱平台，干电极与高速卷绕工艺验证',
+    status: 'in_progress', target: '单体能量 ≥100Wh，卷绕良率 ≥98%',
+    startDate: '2025-02-01', endDate: '2026-01-31', budget: 4200000, manager: '陈工',
+    teamMembers: ['陈工', '周工', '吴工'],
+    phases: makePhases('ph-4', 3, 2025),
+    createdAt: '2025-02-01T00:00:00Z',
+  },
+  {
+    id: 'proj-5', name: '商用车 324Ah 方形电芯', code: 'PRJ-CV-324',
+    description: '商用车（重卡/客车）用 324Ah 大容量方形电芯，强调循环与快充兼顾',
+    status: 'in_progress', target: '标称 324Ah，1C 充电，循环 ≥5000 次',
+    startDate: '2025-01-20', endDate: '2025-11-30', budget: 3000000, manager: '赵工',
+    teamMembers: ['赵工', '孙工', '钱工'],
+    phases: makePhases('ph-5', 2, 2025),
+    createdAt: '2025-01-20T00:00:00Z',
+  },
+  {
+    id: 'proj-6', name: '乘用车 21700 圆柱动力', code: 'PRJ-PV-21700',
+    description: '乘用车 / 高性能车型 21700 圆柱电芯，三元高镍体系',
+    status: 'in_progress', target: '能量密度 ≥250Wh/kg，放电 ≥3C',
+    startDate: '2025-04-01', endDate: '2026-02-28', budget: 2600000, manager: '刘工',
+    teamMembers: ['刘工', '张工'],
+    phases: makePhases('ph-6', 1, 2025),
+    createdAt: '2025-04-01T00:00:00Z',
+  },
+  {
+    id: 'proj-7', name: '储能 588Ah 超大方形', code: 'PRJ-ESS-588',
+    description: '下一代储能超大容量 588Ah 方形电芯，降低系统集成成本',
+    status: 'planning', target: '标称 588Ah，完成中试线验证',
+    startDate: '2025-08-01', endDate: '2026-12-31', budget: 4800000, manager: '周工',
+    teamMembers: ['周工', '郑工', '王工'],
+    phases: makePhases('ph-7', 0, 2025),
+    createdAt: '2025-07-15T00:00:00Z',
+  },
+  {
+    id: 'proj-8', name: '商用车 314Ah 快充版', code: 'PRJ-CV-314FC',
+    description: '商用车场景 314Ah 快充型号，优化极耳与电解液配方',
+    status: 'completed', target: '2C 快充，温升可控，国标安全通过',
+    startDate: '2024-06-01', endDate: '2025-05-31', budget: 2400000, manager: '孙工',
+    teamMembers: ['孙工', '李工'],
+    phases: makePhases('ph-8', 5, 2024).map((p) => ({ ...p, status: 'completed' as const })),
+    createdAt: '2024-06-01T00:00:00Z',
+  },
+  {
+    id: 'proj-9', name: '圆柱 18650/21700 消费动力', code: 'PRJ-CYL-CONS',
+    description: '消费电子与轻动力圆柱平台，覆盖 18650 / 21700 规格族',
+    status: 'on_hold', target: '统一工艺窗口，良率 ≥97%',
+    startDate: '2025-03-15', endDate: '2026-09-30', budget: 1800000, manager: '钱工',
+    teamMembers: ['钱工', '陈工', '吴工'],
+    phases: makePhases('ph-9', 1, 2025),
+    createdAt: '2025-03-10T00:00:00Z',
+  },
+  {
+    id: 'proj-10', name: '钠离子乘用车试用', code: 'PRJ-NA-PV',
+    description: '钠离子电芯乘用车试用项目，评估低温与成本优势',
+    status: 'planning', target: '-20°C 容量保持率 ≥80%，完成整车路试',
+    startDate: '2025-09-01', endDate: '2026-08-31', budget: 2100000, manager: '吴工',
+    teamMembers: ['吴工', '郑工'],
+    phases: makePhases('ph-10', 0, 2025),
+    createdAt: '2025-08-20T00:00:00Z',
   },
 ];
 
-const PRESET_GROUPS: CellGroup[] = [
-  { id: 'grp-1', name: 'NMC811 高镍组', chemistry: 'NMC', description: '高镍三元体系，目标高能量密度', projectId: 'proj-1', phaseId: 'ph-1-3', schemeIds: ['preset-21700', 'preset-nca21700'], leadEngineer: '张工', createdAt: '2025-02-01T00:00:00Z' },
-  { id: 'grp-2', name: 'NMC532 中镍组', chemistry: 'NMC', description: '中镍三元体系，平衡性能与成本', projectId: 'proj-1', phaseId: 'ph-1-3', schemeIds: ['preset-18650'], leadEngineer: '李工', createdAt: '2025-02-15T00:00:00Z' },
-  { id: 'grp-3', name: 'LFP 储能组', chemistry: 'LFP', description: '磷酸铁锂储能专用体系', projectId: 'proj-2', phaseId: 'ph-2-2', schemeIds: ['preset-lfp280'], leadEngineer: '赵工', createdAt: '2025-04-01T00:00:00Z' },
-  { id: 'grp-4', name: '钠电层状氧化物组', chemistry: 'NA', description: '钠离子层状氧化物正极路线', projectId: 'proj-3', phaseId: 'ph-3-1', schemeIds: [], leadEngineer: '王工', createdAt: '2025-06-01T00:00:00Z' },
-];
+const GROUP_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
+const GROUP_ENGINEERS = ['张工', '李工', '王工', '赵工', '陈工', '刘工', '周工', '孙工', '钱工', '吴工'];
+
+/** Deterministic 1–5 so presets stay stable across reloads. */
+function groupCountFor(projectIndex: number): number {
+  return ((projectIndex * 3 + 2) % 5) + 1;
+}
+
+function primaryChemistry(project: Project): CellGroup['chemistry'] {
+  if (project.code.includes('NA')) return 'NA';
+  if (project.code.includes('4680') || project.code.includes('21700') || project.code.includes('CYL')) return 'NMC';
+  if (project.code.includes('314FC')) return 'LFP';
+  return 'LFP';
+}
+
+function buildPresetGroups(projects: Project[]): CellGroup[] {
+  const chemCycle: CellGroup['chemistry'][] = ['LFP', 'NMC', 'NCA', 'LTO', 'NA'];
+  const out: CellGroup[] = [];
+  projects.forEach((proj, pi) => {
+    const n = groupCountFor(pi);
+    const phase =
+      proj.phases.find((p) => p.status === 'active') ||
+      proj.phases.find((p) => p.status === 'completed') ||
+      proj.phases[0];
+    for (let i = 0; i < n; i++) {
+      const letter = GROUP_LETTERS[i];
+      out.push({
+        id: `grp-${proj.id}-${letter}`,
+        name: `${letter}组`,
+        chemistry: i === 0 ? primaryChemistry(proj) : chemCycle[(pi + i) % chemCycle.length],
+        description: `${proj.name} · ${letter}组`,
+        projectId: proj.id,
+        phaseId: phase.id,
+        schemeIds: [],
+        leadEngineer: GROUP_ENGINEERS[(pi + i) % GROUP_ENGINEERS.length],
+        createdAt: proj.createdAt,
+      });
+    }
+  });
+  return out;
+}
+
+const PRESET_GROUPS_BASE = buildPresetGroups(PRESET_PROJECTS);
 
 export const PRESET_DESIGNS: CellDesign[] = [
   {
@@ -69,7 +184,7 @@ export const PRESET_DESIGNS: CellDesign[] = [
     nominalCapacity: 3.4, nominalVoltage: 3.7, cathodeMaterial: 'LiNiMnCoO2', anodeMaterial: '石墨',
     electrolyteType: '液态电解液', separatorThickness: 25, electrodeLayers: 16,
     maxChargeRate: 1, maxDischargeRate: 2, operatingTempMin: -20, operatingTempMax: 60,
-    version: 'v2.1', groupId: 'grp-2',
+    version: 'v2.1', groupId: 'grp-proj-1-A',
     bomItems: [
       { id: 'bom-1', name: 'NMC532 正极粉', specification: 'D50=12μm', quantity: 45.2, unit: 'g', supplier: '当升科技', costPerUnit: 0.18 },
       { id: 'bom-2', name: '石墨负极粉', specification: '人造石墨', quantity: 22.5, unit: 'g', supplier: '璞泰来', costPerUnit: 0.06 },
@@ -90,7 +205,7 @@ export const PRESET_DESIGNS: CellDesign[] = [
     nominalCapacity: 5.0, nominalVoltage: 3.6, cathodeMaterial: 'LiNi0.8Mn0.1Co0.1O2', anodeMaterial: '硅碳复合',
     electrolyteType: '液态电解液', separatorThickness: 20, electrodeLayers: 22,
     maxChargeRate: 1, maxDischargeRate: 3, operatingTempMin: -20, operatingTempMax: 60,
-    version: 'v1.3', groupId: 'grp-1',
+    version: 'v1.3', groupId: 'grp-proj-1-B',
     bomItems: [
       { id: 'bom-5', name: 'NMC811 正极粉', specification: 'D50=10μm', quantity: 68.5, unit: 'g', supplier: '容百科技', costPerUnit: 0.22 },
       { id: 'bom-6', name: '硅碳负极', specification: 'Si-C 复合', quantity: 28.0, unit: 'g', supplier: '贝特瑞', costPerUnit: 0.15 },
@@ -101,14 +216,14 @@ export const PRESET_DESIGNS: CellDesign[] = [
     ],
   },
   {
-    id: 'preset-lfp280', name: 'LFP 280Ah 方形', description: '大容量磷酸铁锂方形电芯，长循环寿命',
+    id: 'preset-lfp280', name: '储能 280Ah 方形', description: '储能用大容量磷酸铁锂方形电芯，长循环寿命',
     createdAt: '2025-05-10T00:00:00Z', updatedAt: '2025-07-01T00:00:00Z',
     chemistry: 'LFP', formFactor: 'prismatic',
     dimensions: { diameter: 0, height: 173, width: 174, length: 71, thickness: 28 },
     nominalCapacity: 280, nominalVoltage: 3.2, cathodeMaterial: 'LiFePO4', anodeMaterial: '石墨',
     electrolyteType: '液态电解液', separatorThickness: 30, electrodeLayers: 60,
     maxChargeRate: 0.5, maxDischargeRate: 1, operatingTempMin: -20, operatingTempMax: 55,
-    version: 'v3.0', groupId: 'grp-3',
+    version: 'v3.0', groupId: 'grp-proj-2-A',
     bomItems: [
       { id: 'bom-7', name: 'LFP 正极粉', specification: '纳米级', quantity: 1850, unit: 'g', supplier: '湖南裕能', costPerUnit: 0.055 },
       { id: 'bom-8', name: '石墨负极粉', specification: '人造石墨', quantity: 1100, unit: 'g', supplier: '璞泰来', costPerUnit: 0.06 },
@@ -125,34 +240,39 @@ export const PRESET_DESIGNS: CellDesign[] = [
     nominalCapacity: 4.8, nominalVoltage: 3.6, cathodeMaterial: 'LiNiCoAlO2', anodeMaterial: '硅碳复合',
     electrolyteType: '液态电解液', separatorThickness: 16, electrodeLayers: 24,
     maxChargeRate: 1.5, maxDischargeRate: 4, operatingTempMin: -10, operatingTempMax: 60,
-    version: 'v1.0', groupId: 'grp-1', bomItems: [], processParams: [],
+    version: 'v1.0', groupId: 'grp-proj-1-C', bomItems: [], processParams: [],
   },
   {
-    id: 'preset-pouch-nmc', name: 'NMC 软包 100Ah', description: '高能量密度软包电芯',
+    id: 'preset-pouch-nmc', name: '乘用车软包 100Ah', description: '乘用车高能量密度软包电芯备选规格',
     createdAt: '2025-04-20T00:00:00Z', updatedAt: '2025-06-30T00:00:00Z',
     chemistry: 'NMC', formFactor: 'pouch',
     dimensions: { diameter: 0, height: 0, width: 165, length: 235, thickness: 9 },
     nominalCapacity: 100, nominalVoltage: 3.7, cathodeMaterial: 'LiNi0.8Mn0.1Co0.1O2', anodeMaterial: '石墨/硅碳',
     electrolyteType: '液态电解液', separatorThickness: 20, electrodeLayers: 40,
     maxChargeRate: 1, maxDischargeRate: 2, operatingTempMin: -20, operatingTempMax: 55,
-    version: 'v2.0', groupId: 'grp-1', bomItems: [], processParams: [],
+    version: 'v2.0', groupId: 'grp-proj-1-A', bomItems: [], processParams: [],
   },
   {
-    id: 'preset-lto', name: 'LTO 钛酸锂 快充型', description: '超快充钛酸锂电芯',
+    id: 'preset-lto', name: '商用车 LTO 快充样件', description: '商用车快充验证用钛酸锂样件',
     createdAt: '2025-03-15T00:00:00Z', updatedAt: '2025-05-20T00:00:00Z',
     chemistry: 'LTO', formFactor: 'prismatic',
     dimensions: { diameter: 0, height: 130, width: 120, length: 55, thickness: 22 },
     nominalCapacity: 40, nominalVoltage: 2.4, cathodeMaterial: 'LiMn2O4', anodeMaterial: 'Li4Ti5O12',
     electrolyteType: '液态电解液', separatorThickness: 25, electrodeLayers: 30,
     maxChargeRate: 6, maxDischargeRate: 10, operatingTempMin: -30, operatingTempMax: 55,
-    version: 'v1.2', groupId: undefined, bomItems: [], processParams: [],
+    version: 'v1.2', groupId: 'grp-proj-5-A', bomItems: [], processParams: [],
   },
 ];
+
+const PRESET_GROUPS: CellGroup[] = PRESET_GROUPS_BASE.map((g) => ({
+  ...g,
+  schemeIds: PRESET_DESIGNS.filter((d) => d.groupId === g.id).map((d) => d.id),
+}));
 
 export const PRESET_WORK_ORDERS: TrialWorkOrder[] = [
   {
     id: 'wo-1', orderNo: 'WO-2025-001', schemeId: 'preset-21700', schemeName: '21700 高容量圆柱',
-    projectName: '高比能三元电芯开发', quantity: 50, status: 'in_production', targetSystem: 'MES',
+    projectName: '乘用车 21700 圆柱动力', quantity: 50, status: 'in_production', targetSystem: 'MES',
     pushedAt: '2025-07-10T08:30:00Z', completedAt: null, notes: '首批试制，关注硅碳负极膨胀问题',
     bomItems: PRESET_DESIGNS[1].bomItems, processParams: PRESET_DESIGNS[1].processParams,
     testPlan: [
@@ -163,7 +283,7 @@ export const PRESET_WORK_ORDERS: TrialWorkOrder[] = [
   },
   {
     id: 'wo-2', orderNo: 'WO-2025-002', schemeId: 'preset-lfp280', schemeName: 'LFP 280Ah 方形',
-    projectName: '储能专用 LFP 长寿命电芯', quantity: 20, status: 'pushed', targetSystem: 'PTO',
+    projectName: '储能 280Ah 长循环电芯', quantity: 20, status: 'pushed', targetSystem: 'PTO',
     pushedAt: '2025-07-18T14:00:00Z', completedAt: null, notes: '验证长循环性能',
     bomItems: PRESET_DESIGNS[2].bomItems, processParams: PRESET_DESIGNS[2].processParams,
     testPlan: [
@@ -173,7 +293,7 @@ export const PRESET_WORK_ORDERS: TrialWorkOrder[] = [
   },
   {
     id: 'wo-3', orderNo: 'WO-2025-003', schemeId: 'preset-18650', schemeName: '18650 标准圆柱',
-    projectName: '高比能三元电芯开发', quantity: 100, status: 'completed', targetSystem: 'MES',
+    projectName: '圆柱 18650/21700 消费动力', quantity: 100, status: 'completed', targetSystem: 'MES',
     pushedAt: '2025-06-15T09:00:00Z', completedAt: '2025-07-05T17:30:00Z', notes: '试制完成，良率 96%',
     bomItems: PRESET_DESIGNS[0].bomItems, processParams: PRESET_DESIGNS[0].processParams,
     testPlan: [
@@ -217,7 +337,7 @@ interface AppState {
 
   setCurrentDesign: (d: CellDesign) => void;
   updateCurrentDesign: (u: Partial<CellDesign>) => void;
-  saveDesign: () => void;
+  saveDesign: (design?: CellDesign) => void;
   deleteDesign: (id: string) => void;
   duplicateDesign: (id: string) => void;
   toggleSelected: (id: string) => void;
@@ -239,11 +359,22 @@ interface AppState {
   updateWorkOrderStatus: (id: string, status: TrialWorkOrder['status']) => void;
 
   addTestRecord: (r: TestRecord) => void;
-  generateReport: (schemeId: string, type: TestReport['type']) => void;
+  generateReport: (schemeId: string, type: TestReport['type']) => TestReport | undefined;
+}
+
+function resolveProjectName(
+  scheme: CellDesign,
+  groups: CellGroup[],
+  projects: Project[]
+): string {
+  if (!scheme.groupId) return '未关联项目';
+  const group = groups.find((g) => g.id === scheme.groupId);
+  if (!group) return '未关联项目';
+  return projects.find((p) => p.id === group.projectId)?.name || '未关联项目';
 }
 
 const StoreContext = createContext<AppState | null>(null);
-const STORAGE_KEY = 'cellforge-platform-v2';
+const STORAGE_KEY = 'cellforge-platform-v6';
 
 function loadState() {
   if (typeof window === 'undefined') return null;
@@ -299,26 +430,70 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const saveDesign = useCallback(() => {
+  const saveDesign = useCallback((design?: CellDesign) => {
+    const base = design || currentDesign;
+    const saved = { ...base, updatedAt: new Date().toISOString() };
+    if (design) setCurrentDesignState(saved);
     setDesigns((prev) => {
-      const idx = prev.findIndex((d) => d.id === currentDesign.id);
-      if (idx >= 0) { const n = [...prev]; n[idx] = { ...currentDesign, updatedAt: new Date().toISOString() }; return n; }
-      return [...prev, { ...currentDesign, updatedAt: new Date().toISOString() }];
+      const idx = prev.findIndex((d) => d.id === saved.id);
+      if (idx >= 0) {
+        const n = [...prev];
+        n[idx] = saved;
+        return n;
+      }
+      return [...prev, saved];
     });
+    if (saved.groupId) {
+      setGroups((prev) =>
+        prev.map((g) => {
+          if (g.id !== saved.groupId) {
+            return g.schemeIds.includes(saved.id)
+              ? { ...g, schemeIds: g.schemeIds.filter((sid) => sid !== saved.id) }
+              : g;
+          }
+          if (g.schemeIds.includes(saved.id)) return g;
+          return { ...g, schemeIds: [...g.schemeIds, saved.id] };
+        })
+      );
+    }
   }, [currentDesign]);
 
   const deleteDesign = useCallback((id: string) => {
     setDesigns((p) => p.filter((d) => d.id !== id));
-    setSelectedIds((p) => { const n = new Set(p); n.delete(id); return n; });
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.schemeIds.includes(id)
+          ? { ...g, schemeIds: g.schemeIds.filter((sid) => sid !== id) }
+          : g
+      )
+    );
+    setSelectedIds((p) => {
+      const n = new Set(p);
+      n.delete(id);
+      return n;
+    });
+    setCurrentDesignState((prev) => (prev.id === id ? createDefaultCellDesign() : prev));
   }, []);
 
   const duplicateDesign = useCallback((id: string) => {
-    setDesigns((prev) => {
-      const src = prev.find((d) => d.id === id);
-      if (!src) return prev;
-      return [...prev, { ...src, id: crypto.randomUUID(), name: `${src.name} (副本)`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }];
-    });
-  }, []);
+    const src = designs.find((d) => d.id === id);
+    if (!src) return;
+    const copy: CellDesign = {
+      ...src,
+      id: crypto.randomUUID(),
+      name: `${src.name} (副本)`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setDesigns((prev) => [...prev, copy]);
+    if (copy.groupId) {
+      setGroups((groupsPrev) =>
+        groupsPrev.map((g) =>
+          g.id === copy.groupId ? { ...g, schemeIds: [...g.schemeIds, copy.id] } : g
+        )
+      );
+    }
+  }, [designs]);
 
   const toggleSelected = useCallback((id: string) => {
     setSelectedIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -332,8 +507,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setProjects((p) => p.map((proj) => proj.id === id ? { ...proj, ...u } : proj));
   }, []);
   const deleteProject = useCallback((id: string) => {
+    setGroups((prevGroups) => {
+      const removedGroupIds = new Set(prevGroups.filter((g) => g.projectId === id).map((g) => g.id));
+      setDesigns((prevDesigns) =>
+        prevDesigns.map((d) =>
+          d.groupId && removedGroupIds.has(d.groupId) ? { ...d, groupId: undefined } : d
+        )
+      );
+      return prevGroups.filter((gr) => gr.projectId !== id);
+    });
     setProjects((p) => p.filter((proj) => proj.id !== id));
-    setGroups((g) => g.filter((gr) => gr.projectId !== id));
+    setActiveProjectId((prev) => (prev === id ? null : prev));
   }, []);
   const updatePhaseStatus = useCallback((projectId: string, phaseId: string, status: Project['phases'][0]['status']) => {
     setProjects((p) => p.map((proj) => proj.id === projectId ? {
@@ -345,16 +529,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const updateGroup = useCallback((id: string, u: Partial<CellGroup>) => {
     setGroups((p) => p.map((g) => g.id === id ? { ...g, ...u } : g));
   }, []);
-  const deleteGroup = useCallback((id: string) => setGroups((p) => p.filter((g) => g.id !== id)), []);
+  const deleteGroup = useCallback((id: string) => {
+    setGroups((p) => p.filter((g) => g.id !== id));
+    setDesigns((prev) =>
+      prev.map((d) => (d.groupId === id ? { ...d, groupId: undefined } : d))
+    );
+  }, []);
 
   const pushToTrial = useCallback((schemeId: string, quantity: number, targetSystem: 'PTO' | 'MES', notes: string) => {
     const scheme = designs.find((d) => d.id === schemeId);
     if (!scheme) return;
-    const proj = projects.find((p) => p.id === scheme.groupId || scheme.groupId === undefined);
+    const projectName = resolveProjectName(scheme, groups, projects);
     const wo: TrialWorkOrder = {
       id: crypto.randomUUID(),
-      orderNo: `WO-${new Date().getFullYear()}-${String(workOrders.length + 1).padStart(3, '0')}`,
-      schemeId, schemeName: scheme.name, projectName: proj?.name || '未关联项目',
+      orderNo: `WO-${new Date().getFullYear()}-${Date.now().toString(36).slice(-6).toUpperCase()}`,
+      schemeId, schemeName: scheme.name, projectName,
       quantity, status: 'pushed', targetSystem,
       pushedAt: new Date().toISOString(), completedAt: null, notes,
       bomItems: scheme.bomItems, processParams: scheme.processParams,
@@ -366,7 +555,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ],
     };
     setWorkOrders((prev) => [...prev, wo]);
-  }, [designs, projects, workOrders.length]);
+  }, [designs, groups, projects]);
 
   const updateWorkOrderStatus = useCallback((id: string, status: TrialWorkOrder['status']) => {
     setWorkOrders((p) => p.map((wo) => wo.id === id ? {
@@ -378,10 +567,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const generateReport = useCallback((schemeId: string, type: TestReport['type']) => {
     const scheme = designs.find((d) => d.id === schemeId);
-    if (!scheme) return;
+    if (!scheme) return undefined;
     const report: TestReport = {
       id: crypto.randomUUID(), title: `${scheme.name} - ${type === 'capacity_fade' ? '容量衰减' : type === 'dq_dv' ? 'dQ/dV' : type === 'dcir_cycle' ? 'DCIR' : '综合'}分析报告`,
-      schemeId, schemeName: scheme.name, projectName: '项目',
+      schemeId, schemeName: scheme.name, projectName: resolveProjectName(scheme, groups, projects),
       generatedAt: new Date().toISOString(), type,
       dataPoints: Array.from({ length: 50 }, (_, i) => ({
         cycle: i * 50,
@@ -398,7 +587,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       status: 'final',
     };
     setReports((prev) => [...prev, report]);
-  }, [designs]);
+    return report;
+  }, [designs, groups, projects]);
 
   return (
     <StoreContext.Provider value={{

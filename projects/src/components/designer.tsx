@@ -36,9 +36,9 @@ export function Designer() {
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="h-12 flex items-center justify-between px-4 border-b border-border flex-shrink-0">
+      <div className="h-12 flex items-center justify-between px-4 border-b border-white/10 flex-shrink-0">
         <div className="flex items-center gap-3">
           <input
             type="text"

@@ -1,9 +1,5 @@
-import { AgentChat } from "@/components/agent-chat";
+import { redirect } from 'next/navigation';
 
 export default function AgentPage() {
-  return (
-    <div className="h-[calc(100vh-2rem)]">
-      <AgentChat />
-    </div>
-  );
+  redirect('/');
 }

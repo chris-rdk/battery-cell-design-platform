@@ -20,7 +20,10 @@ const phaseIcons: Record<Phase['status'], React.ElementType> = {
 };
 
 export function ProjectsPage() {
-  const { projects, groups, designs, addProject, deleteProject, updatePhaseStatus, setActiveProjectId } = useStore();
+  const {
+    projects, groups, designs, addProject, deleteProject,
+    updatePhaseStatus, setActiveProjectId, setCurrentDesign,
+  } = useStore();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(projects[0]?.id ?? null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -41,9 +44,9 @@ export function ProjectsPage() {
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
+    <div className="flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden">
       {/* Header */}
-      <div className="h-14 flex items-center justify-between px-6 border-b border-border flex-shrink-0">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-6">
         <div>
           <h1 className="text-lg font-bold text-foreground">项目管理</h1>
           <p className="text-[11px] text-muted-foreground">四级层级化结构：项目 → 阶段 → 组别 → 方案</p>
@@ -131,25 +134,25 @@ export function ProjectsPage() {
 
               {/* Project Meta */}
               <div className="grid grid-cols-4 gap-3">
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-1">
                     <Target className="w-3 h-3" /> 项目目标
                   </div>
                   <div className="text-xs text-foreground">{selectedProject.target || '未设定'}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-1">
                     <Calendar className="w-3 h-3" /> 时间计划
                   </div>
                   <div className="text-xs text-foreground font-mono">{selectedProject.startDate} ~ {selectedProject.endDate}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-1">
                     <Users className="w-3 h-3" /> 负责人
                   </div>
                   <div className="text-xs text-foreground">{selectedProject.manager}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-1">
                     <FolderKanban className="w-3 h-3" /> 预算
                   </div>
@@ -234,7 +237,7 @@ export function ProjectsPage() {
                     const groupSchemes = designs.filter((d) => group.schemeIds.includes(d.id));
                     const chemConf = CHEMISTRY_OPTIONS[group.chemistry];
                     return (
-                      <div key={group.id} className="p-4 rounded-lg bg-card border border-border">
+                      <div key={group.id} className="p-4 rounded-lg glass-panel">
                         <div className="flex items-center gap-2 mb-2">
                           <div className="w-3 h-3 rounded-full" style={{ background: chemConf?.color }} />
                           <span className="text-sm font-semibold text-foreground">{group.name}</span>
@@ -246,7 +249,8 @@ export function ProjectsPage() {
                             <Link
                               key={s.id}
                               href="/designer"
-                              className="text-[10px] px-2 py-0.5 rounded bg-secondary text-foreground hover:bg-primary/15 hover:text-primary transition-colors"
+                              onClick={() => setCurrentDesign(s)}
+                              className="rounded bg-white/10 px-2 py-0.5 text-[10px] text-foreground transition-colors hover:bg-primary/15 hover:text-primary"
                             >
                               {s.name}
                             </Link>

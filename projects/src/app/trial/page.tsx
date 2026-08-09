@@ -34,8 +34,8 @@ export function TrialPage() {
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
-      <div className="h-14 flex items-center justify-between px-6 border-b border-border flex-shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+      <div className="h-14 flex items-center justify-between px-6 border-b border-white/10 flex-shrink-0">
         <div>
           <h1 className="text-lg font-bold text-foreground">推送试制</h1>
           <p className="text-[11px] text-muted-foreground">设计方案推送至 PTO/MES 系统，实现设计端→试制端闭环</p>
@@ -128,19 +128,19 @@ export function TrialPage() {
 
               {/* Info Grid */}
               <div className="grid grid-cols-4 gap-3">
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="text-[10px] text-muted-foreground mb-1">试制数量</div>
                   <div className="text-lg font-bold font-mono text-foreground">{selectedWorkOrder.quantity}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="text-[10px] text-muted-foreground mb-1">目标系统</div>
                   <div className="text-lg font-bold font-mono text-foreground">{selectedWorkOrder.targetSystem}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="text-[10px] text-muted-foreground mb-1">推送时间</div>
                   <div className="text-xs font-mono text-foreground">{selectedWorkOrder.pushedAt ? new Date(selectedWorkOrder.pushedAt).toLocaleString('zh-CN') : '-'}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border">
+                <div className="p-3 rounded-lg glass-panel">
                   <div className="text-[10px] text-muted-foreground mb-1">完成时间</div>
                   <div className="text-xs font-mono text-foreground">{selectedWorkOrder.completedAt ? new Date(selectedWorkOrder.completedAt).toLocaleString('zh-CN') : '-'}</div>
                 </div>
@@ -148,14 +148,14 @@ export function TrialPage() {
 
               {/* BOM */}
               {selectedWorkOrder.bomItems.length > 0 && (
-                <div className="rounded-lg bg-card border border-border overflow-hidden">
-                  <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
+                <div className="rounded-lg glass-panel overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center gap-2">
                     <ClipboardList className="w-4 h-4 text-primary" />
                     <h3 className="text-sm font-semibold text-foreground">物料清单 (BOM)</h3>
                   </div>
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-border bg-secondary/30">
+                      <tr className="border-b border-white/10 bg-secondary/30">
                         <th className="text-left px-4 py-2 text-muted-foreground font-medium">物料名称</th>
                         <th className="text-left px-4 py-2 text-muted-foreground font-medium">规格</th>
                         <th className="text-right px-4 py-2 text-muted-foreground font-medium">数量</th>
@@ -178,8 +178,8 @@ export function TrialPage() {
 
               {/* Process Params */}
               {selectedWorkOrder.processParams.length > 0 && (
-                <div className="rounded-lg bg-card border border-border overflow-hidden">
-                  <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
+                <div className="rounded-lg glass-panel overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center gap-2">
                     <Factory className="w-4 h-4 text-primary" />
                     <h3 className="text-sm font-semibold text-foreground">关键工艺参数</h3>
                   </div>
@@ -207,8 +207,8 @@ export function TrialPage() {
               )}
 
               {/* Test Plan */}
-              <div className="rounded-lg bg-card border border-border overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
+              <div className="rounded-lg glass-panel overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-white/10 flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-primary" />
                   <h3 className="text-sm font-semibold text-foreground">检测计划</h3>
                 </div>
@@ -251,7 +251,7 @@ export function TrialPage() {
       {/* Push Dialog */}
       {showPushDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-[480px] rounded-xl bg-card border border-border p-6 space-y-4">
+          <div className="w-[480px] rounded-xl glass-panel p-6 space-y-4">
             <h3 className="text-lg font-bold text-foreground">推送方案至试制</h3>
             <div className="space-y-3">
               <div>

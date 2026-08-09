@@ -60,7 +60,7 @@ export function CompareView() {
       </div>
 
       {/* Selection */}
-      <div className="rounded-xl bg-card border border-border p-4">
+      <div className="rounded-xl glass-panel p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-foreground">选择方案</h3>
           {selectedIds.size > 0 && (
@@ -101,7 +101,7 @@ export function CompareView() {
       ) : (
         <>
           {/* Metrics Comparison Table */}
-          <div className="rounded-xl bg-card border border-border overflow-hidden">
+          <div className="rounded-xl glass-panel overflow-hidden">
             <div className="p-4 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">核心指标对比</h3>
             </div>
@@ -156,7 +156,7 @@ export function CompareView() {
 
           {/* Discharge Curve Comparison */}
           {selectedDesigns.length >= 2 && (
-            <div className="rounded-xl bg-card border border-border p-4">
+            <div className="rounded-xl glass-panel p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4">放电曲线对比</h3>
               <div className="h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -194,7 +194,7 @@ export function CompareView() {
 
           {/* Bar Comparison */}
           <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-xl bg-card border border-border p-4">
+            <div className="rounded-xl glass-panel p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4">能量密度对比 (Wh/kg)</h3>
               <div className="space-y-2">
                 {comparisonMetrics.map((m) => (
@@ -216,7 +216,7 @@ export function CompareView() {
                 ))}
               </div>
             </div>
-            <div className="rounded-xl bg-card border border-border p-4">
+            <div className="rounded-xl glass-panel p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4">循环寿命对比</h3>
               <div className="space-y-2">
                 {comparisonMetrics.map((m) => (

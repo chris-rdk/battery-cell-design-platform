@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { LLMClient } from 'coze-coding-dev-sdk';
-import { agentSkills, executeSkill } from '@/lib/agent-skills';
+import { agentSkills, executeSkill, matchSkillFallback } from '@/lib/agent-skills';
 import type { Message } from 'coze-coding-dev-sdk';
 import type { CellDesign } from '@/lib/types';
 
@@ -36,7 +36,7 @@ const INTENT_PROMPT = `你是 CellForge 电芯设计平台的意图分类器。�
 可用技能：
 ${SKILLS_DESCRIPTION.map(s => `- ${s.id}: ${s.description}（示例：${s.prompts.join('、')}）`).join('\n')}
 
-如果用户消息匹配某个技能，只返回该技能的 ID（如 "design_recommendation"）。
+如果用户消息匹配某个技能，只返回该技能的 ID（如 "design_recommend"）。
 如果不匹配任何技能，返回 "general_chat"。
 只返回技能 ID，不要返回其他内容。`;
 
@@ -66,14 +66,22 @@ export async function POST(request: NextRequest) {
       { role: 'user', content: `用户消息：${lastUserMessage}` },
     ], { temperature: 0.1 });
 
-    const skillId = intentResponse.content.trim().toLowerCase();
-    const matchedSkill = agentSkills.find(s => s.id === skillId);
+    let skillId = intentResponse.content.trim().toLowerCase().replace(/["'`]/g, '');
+    // Normalize common LLM mistakes
+    if (skillId === 'design_recommendation') skillId = 'design_recommend';
+    let matchedSkill = agentSkills.find(s => s.id === skillId);
+    const fallback = matchSkillFallback(lastUserMessage);
+    if (!matchedSkill && fallback) {
+      skillId = fallback.skillId;
+      matchedSkill = agentSkills.find(s => s.id === skillId);
+    }
 
     // Step 2: 如果匹配到技能，执行技能并获取结果
     let skillResult = null;
     if (matchedSkill) {
-      const skillParams: Record<string, string> = {};
-      // 传入设计库数据供技能使用
+      const skillParams: Record<string, string> = {
+        ...(fallback && fallback.skillId === skillId ? fallback.params : {}),
+      };
       if (platformDesigns && platformDesigns.length > 0) {
         skillParams._designs = JSON.stringify(platformDesigns);
       }
@@ -185,7 +193,7 @@ ${skillResult.type === 'list' && skillResult.data ? `\n关键指标：\n${JSON.s
             // AIMessageChunk from langchain has 'content' property
             const content = typeof chunk.content === 'string' ? chunk.content : '';
             if (content) {
-              const event = `data: ${JSON.stringify({ content })}\n\n`;
+              const event = `data: ${JSON.stringify({ type: 'content', content })}\n\n`;
               controller.enqueue(encoder.encode(event));
             }
           }

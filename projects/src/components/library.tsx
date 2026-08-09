@@ -42,11 +42,11 @@ export function Library() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索设计方案..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg bg-card border border-border text-sm text-foreground
+            className="w-full h-10 pl-10 pr-4 rounded-lg glass-panel text-sm text-foreground
               placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-card border border-border">
+        <div className="flex items-center gap-1 p-1 rounded-lg glass-panel">
           <select
             value={filterChem}
             onChange={(e) => setFilterChem(e.target.value)}
@@ -58,7 +58,7 @@ export function Library() {
             ))}
           </select>
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-card border border-border">
+        <div className="flex items-center gap-1 p-1 rounded-lg glass-panel">
           <button
             onClick={() => setViewMode('grid')}
             className={cn('p-1.5 rounded-md transition-colors', viewMode === 'grid' ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground')}
@@ -83,7 +83,7 @@ export function Library() {
             return (
               <div
                 key={design.id}
-                className="group p-4 rounded-xl bg-card border border-border hover:border-primary/30 transition-all hover:shadow-lg hover:shadow-primary/5"
+                className="group p-4 rounded-xl glass-panel hover:border-primary/30 transition-all hover:shadow-lg hover:shadow-primary/5"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: `${color}20` }}>
@@ -148,7 +148,7 @@ export function Library() {
 
       {/* List View */}
       {viewMode === 'list' && (
-        <div className="rounded-xl bg-card border border-border overflow-hidden">
+        <div className="rounded-xl glass-panel overflow-hidden">
           <div className="divide-y divide-border">
             {filtered.map((design) => {
               const perf = calculatePerformance(design);

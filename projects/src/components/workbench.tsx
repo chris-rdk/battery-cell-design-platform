@@ -2,14 +2,17 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useStore } from '@/lib/store';
+import { createDefaultCellDesign } from '@/lib/types';
+import { executeSkill, matchSkillFallback } from '@/lib/agent-skills';
 import { MarkdownRenderer } from './markdown-renderer';
+import { consumeAgentSSE } from '@/lib/sse';
 import {
-  Sparkles, Send, Square, Zap, FlaskConical, FileText,
-  AlertTriangle, CheckCircle2, Clock, TrendingUp,
-  ArrowRight, Bot, User, ClipboardList, BarChart3,
-  Plus, Rocket, Activity, Lightbulb
+  Sparkles, Square, Zap, FlaskConical, FileText,
+  CheckCircle2, TrendingUp, ArrowRight, Bot, User,
+  ClipboardList, BarChart3, Plus, Rocket, Activity, ArrowUp,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -22,72 +25,230 @@ interface Message {
     summary?: string;
     content?: string;
     metadata?: Record<string, unknown>;
+    actionType?: string;
   };
 }
 
-// Quick action definitions
-const quickActions = [
-  { id: 'create_design', label: '创建方案', icon: Plus, color: 'from-blue-500 to-cyan-500', prompt: '帮我创建一个新的电芯设计方案' },
-  { id: 'push_trial', label: '推送试制', icon: Rocket, color: 'from-purple-500 to-pink-500', prompt: '将当前方案推送试制' },
-  { id: 'gen_report', label: '生成报告', icon: FileText, color: 'from-amber-500 to-orange-500', prompt: '生成本周检测报告' },
-  { id: 'analyze', label: '性能分析', icon: BarChart3, color: 'from-green-500 to-emerald-500', prompt: '分析所有方案的性能数据' },
+type QuickAction = {
+  id: string;
+  label: string;
+  icon: typeof Plus;
+  mode: 'local' | 'skill';
+  skillId?: string;
+  skillParams?: Record<string, string>;
+};
+
+const quickActions: QuickAction[] = [
+  { id: 'create_design', label: '创建方案', icon: Plus, mode: 'local' },
+  { id: 'push_trial', label: '推送试制', icon: Rocket, mode: 'local' },
+  { id: 'gen_report', label: '生成报告', icon: FileText, mode: 'local' },
+  {
+    id: 'analyze',
+    label: '性能分析',
+    icon: BarChart3,
+    mode: 'skill',
+    skillId: 'performance_analysis',
+    skillParams: { scope: '全部' },
+  },
 ];
 
-// Insight types
-interface Insight {
-  id: string;
-  type: 'warning' | 'success' | 'info' | 'todo';
-  title: string;
-  description: string;
-  action?: string;
-  time: string;
-}
+const heroChips: QuickAction[] = [
+  { id: 'create_design', label: '创建方案', icon: Sparkles, mode: 'local' },
+  { id: 'push_trial', label: '推送试制', icon: Sparkles, mode: 'local' },
+  {
+    id: 'analyze',
+    label: '性能分析',
+    icon: Sparkles,
+    mode: 'skill',
+    skillId: 'performance_analysis',
+    skillParams: { scope: '全部' },
+  },
+];
 
 export function Workbench() {
-  const { designs, projects, workOrders, testRecords } = useStore();
+  const {
+    designs, projects, workOrders, testRecords,
+    saveDesign, pushToTrial, generateReport, currentDesign,
+  } = useStore();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Generate proactive insights based on current data
-  const insights = generateInsights(designs, projects, workOrders, testRecords);
+  const isHero = !messages.some((m) => m.role === 'user');
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Welcome message
   useEffect(() => {
-    if (messages.length === 0) {
-      const summary = generateSummary(designs, projects, workOrders, testRecords);
-      setMessages([{ role: 'assistant', content: summary }]);
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2800);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const appendAssistant = (content: string, skillResult?: Message['skillResult']) => {
+    setMessages((prev) => [...prev, { role: 'assistant', content, skillResult }]);
+  };
+
+  const runLocalAction = (id: string) => {
+    if (id === 'create_design') {
+      const next = {
+        ...createDefaultCellDesign(),
+        name: `新方案 ${designs.length + 1}`,
+      };
+      saveDesign(next);
+      setToast(`已创建方案「${next.name}」`);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'user', content: '创建方案' },
+        {
+          role: 'assistant',
+          content: `已创建方案 **${next.name}**，可前往[电芯设计](/designer)继续编辑参数。`,
+        },
+      ]);
+      return;
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    if (id === 'push_trial') {
+      const scheme = designs.find((d) => d.id === currentDesign.id) || designs[0];
+      if (!scheme) {
+        setToast('暂无可用方案，请先创建方案');
+        return;
+      }
+      pushToTrial(scheme.id, 10, 'MES', '工作台一键推送');
+      setToast(`已推送「${scheme.name}」试制`);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'user', content: '推送试制' },
+        {
+          role: 'assistant',
+          content: `已将方案 **${scheme.name}** 推送至 MES（数量 10）。可在[推送试制](/trial)查看工单。`,
+        },
+      ]);
+      return;
+    }
+
+    if (id === 'gen_report') {
+      const scheme = designs.find((d) => d.id === currentDesign.id) || designs[0];
+      if (!scheme) {
+        setToast('暂无可用方案，请先创建方案');
+        return;
+      }
+      const report = generateReport(scheme.id, 'comprehensive');
+      setToast(`已生成「${scheme.name}」综合报告`);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'user', content: '生成报告' },
+        {
+          role: 'assistant',
+          content: report
+            ? `已生成报告 **${report.title}**。可在[检测报告](/reports)查看详情。`
+            : '报告生成失败，请稍后重试。',
+        },
+      ]);
+      return;
+    }
+  };
+
+  const runLocalSkill = (skillId: string, params: Record<string, string>, userText: string) => {
+    const result = executeSkill(skillId, {
+      ...params,
+      _designs: JSON.stringify(designs),
+    });
+    if (!result) {
+      appendAssistant('未能识别该操作，请换一种说法或使用下方快捷操作。');
+      return;
+    }
+
+    // Action skills execute immediately (no fake confirm)
+    if (result.type === 'action') {
+      if (result.actionType === 'create_design') {
+        runLocalAction('create_design');
+        return;
+      }
+      if (result.actionType === 'push_trial') {
+        runLocalAction('push_trial');
+        return;
+      }
+      if (result.actionType === 'generate_report') {
+        runLocalAction('gen_report');
+        return;
+      }
+    }
+
+    const skillResult: Message['skillResult'] = {
+      skillId,
+      title: result.title,
+      type: result.type,
+      data: result.data,
+      summary: result.summary,
+      content: result.content,
+      metadata: result.metadata,
+      actionType: result.actionType,
+    };
+
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', content: userText },
+      {
+        role: 'assistant',
+        content: result.content || result.summary || result.title,
+        skillResult,
+      },
+    ]);
+  };
+
+  const handleQuickAction = (action: QuickAction) => {
+    if (isLoading) return;
+    if (action.mode === 'local') {
+      runLocalAction(action.id);
+      return;
+    }
+    if (action.skillId) {
+      runLocalSkill(action.skillId, action.skillParams || {}, action.label);
+    }
+  };
 
   const handleSend = async (messageText?: string) => {
     const text = messageText || input.trim();
     if (!text || isLoading) return;
 
+    // Local shortcuts before calling LLM
+    if (/创建.*方案|新建.*方案|帮我创建/.test(text)) {
+      setInput('');
+      runLocalAction('create_design');
+      return;
+    }
+    if (/推送试制|下发工单|推送到/.test(text)) {
+      setInput('');
+      runLocalAction('push_trial');
+      return;
+    }
+    if (/生成.*报告|导出报告/.test(text)) {
+      setInput('');
+      runLocalAction('gen_report');
+      return;
+    }
+
     setInput('');
     const userMessage: Message = { role: 'user', content: text };
-    setMessages(prev => [...prev, userMessage]);
+    setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
     const controller = new AbortController();
     setAbortController(controller);
-
-    const assistantMessage: Message = { role: 'assistant', content: '' };
-    setMessages(prev => [...prev, assistantMessage]);
+    setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
 
     try {
       const response = await fetch('/api/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [...messages, userMessage].map(m => ({ role: m.role, content: m.content })),
+          messages: [...messages, userMessage].map((m) => ({ role: m.role, content: m.content })),
           designs,
         }),
         signal: controller.signal,
@@ -96,61 +257,136 @@ export function Workbench() {
       if (!response.ok) throw new Error('请求失败');
       if (!response.body) throw new Error('无响应流');
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
       let currentContent = '';
       let currentSkillResult: Message['skillResult'] = undefined;
+      let pendingLocalAction: 'create_design' | 'push_trial' | 'gen_report' | null = null;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          const data = line.slice(6).trim();
-          if (data === '[DONE]') continue;
-
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.type === 'content') {
-              currentContent += parsed.content;
-              setMessages(prev => {
-                const updated = [...prev];
-                updated[updated.length - 1] = { ...updated[updated.length - 1], content: currentContent };
-                return updated;
-              });
-            } else if (parsed.type === 'skill_result') {
-              const skillData = {
-                skillId: parsed.skillId,
-                title: parsed.title,
-                type: parsed.resultType,
-                data: parsed.data,
-                metadata: parsed.metadata,
-              };
-              currentSkillResult = skillData;
-              setMessages(prev => {
-                const updated = [...prev];
-                updated[updated.length - 1] = { ...updated[updated.length - 1], skillResult: skillData };
-                return updated;
-              });
-            }
-          } catch {
-            // skip
+      await consumeAgentSSE(response.body, {
+        onContent: (chunk) => {
+          currentContent += chunk;
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = {
+              ...updated[updated.length - 1],
+              content: currentContent,
+              skillResult: currentSkillResult,
+            };
+            return updated;
+          });
+        },
+        onSkillResult: (parsed) => {
+          const actionType = String(parsed.actionType || '');
+          if (actionType === 'create_design') {
+            pendingLocalAction = 'create_design';
+            return;
           }
+          if (actionType === 'push_trial') {
+            pendingLocalAction = 'push_trial';
+            return;
+          }
+          if (actionType === 'generate_report') {
+            pendingLocalAction = 'gen_report';
+            return;
+          }
+          currentSkillResult = {
+            skillId: String(parsed.skillId || ''),
+            title: String(parsed.title || ''),
+            type: (parsed.resultType as NonNullable<Message['skillResult']>['type']) || 'text',
+            data: parsed.data,
+            metadata: parsed.metadata as Record<string, unknown> | undefined,
+            actionType: actionType || undefined,
+            summary: parsed.summary as string | undefined,
+            content: parsed.content as string | undefined,
+          };
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = {
+              ...updated[updated.length - 1],
+              skillResult: currentSkillResult,
+            };
+            return updated;
+          });
+        },
+      });
+
+      // Execute action skills locally instead of showing dead confirm UI
+      if (pendingLocalAction) {
+        setMessages((prev) => prev.slice(0, -2));
+        runLocalAction(pendingLocalAction);
+      } else if (!currentContent && !currentSkillResult) {
+        const fallback = matchSkillFallback(text);
+        if (fallback) {
+          const result = executeSkill(fallback.skillId, {
+            ...fallback.params,
+            _designs: JSON.stringify(designs),
+          });
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = {
+              role: 'assistant',
+              content: result?.content || result?.summary || result?.title || '已完成分析。',
+              skillResult: result
+                ? {
+                    skillId: fallback.skillId,
+                    title: result.title,
+                    type: result.type,
+                    data: result.data,
+                    content: result.content,
+                    metadata: result.metadata,
+                  }
+                : undefined,
+            };
+            return updated;
+          });
+        } else {
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = {
+              role: 'assistant',
+              content: '暂未得到有效回复。可试试快捷操作：创建方案、推送试制、生成报告、性能分析。',
+            };
+            return updated;
+          });
         }
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
-      setMessages(prev => {
-        const updated = [...prev];
-        updated[updated.length - 1] = { ...updated[updated.length - 1], content: '抱歉，请求出现错误，请重试。' };
-        return updated;
-      });
+
+      const fallback = matchSkillFallback(text);
+      if (fallback) {
+        const result = executeSkill(fallback.skillId, {
+          ...fallback.params,
+          _designs: JSON.stringify(designs),
+        });
+        setMessages((prev) => {
+          const updated = [...prev];
+          updated[updated.length - 1] = {
+            role: 'assistant',
+            content: result?.content || result?.summary || result?.title || '已用本地能力完成分析。',
+            skillResult: result
+              ? {
+                  skillId: fallback.skillId,
+                  title: result.title,
+                  type: result.type,
+                  data: result.data,
+                  content: result.content,
+                  metadata: result.metadata,
+                }
+              : undefined,
+          };
+          return updated;
+        });
+      } else {
+        setMessages((prev) => {
+          const updated = [...prev];
+          updated[updated.length - 1] = {
+            role: 'assistant',
+            content:
+              'AI 服务暂时不可用。可用快捷操作：创建方案、推送试制、生成报告、性能分析；或前往对应页面操作。',
+          };
+          return updated;
+        });
+      }
     } finally {
       setIsLoading(false);
       setAbortController(null);
@@ -169,70 +405,153 @@ export function Workbench() {
     }
   };
 
-  const handleInsightAction = (insight: Insight) => {
-    if (insight.action) {
-      handleSend(insight.action);
-    }
-  };
+  const promptBox = (
+    <div className="glass-panel-strong w-full max-w-3xl rounded-[28px] p-3 shadow-2xl">
+      <textarea
+        ref={textareaRef}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="描述需求，或使用下方快捷操作…"
+        className="min-h-[56px] w-full resize-none bg-transparent px-3 pt-2 text-sm text-white outline-none placeholder:text-white/45"
+        rows={2}
+        disabled={isLoading}
+      />
+      <div className="mt-1 flex items-center justify-end gap-2 px-1">
+        <span className="mr-auto hidden items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs text-white/90 sm:inline-flex">
+          <Sparkles className="h-3 w-3" />
+          CellForge AI
+        </span>
+        {isLoading ? (
+          <button
+            type="button"
+            onClick={handleStop}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-red-400/90 text-white"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleSend()}
+            disabled={!input.trim()}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-900 transition disabled:opacity-35"
+          >
+            <ArrowUp className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
-  return (
-    <div className="flex h-[calc(100vh-1rem)] gap-3 p-3">
-      {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col bg-card border border-border/50 rounded-xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border/50 bg-gradient-to-r from-card to-card/80">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">CellForge AI 工作台</h2>
-            <p className="text-xs text-muted-foreground">智能电芯设计助手 · 对话即操作</p>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-green-500/10 border border-green-500/20">
-              <Activity className="w-3 h-3 text-green-500" />
-              <span className="text-xs text-green-500">在线</span>
-            </div>
-          </div>
+  const toastEl = toast ? (
+    <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/20 bg-slate-900/90 px-4 py-2 text-sm text-white shadow-lg backdrop-blur">
+      {toast}
+    </div>
+  ) : null;
+
+  if (isHero) {
+    return (
+      <div className="relative flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center px-4 pb-16 pt-8">
+        {toastEl}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="animate-hero-orb absolute left-1/2 top-[18%] h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(160,210,240,0.28),transparent_68%)]" />
         </div>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div className="relative z-10 flex w-full max-w-3xl flex-col items-center text-center">
+          <p className="animate-hero-fade font-display text-4xl tracking-tight text-white md:text-5xl lg:text-[3.4rem]">
+            Start everything with <span className="italic">CellForge</span>
+          </p>
+          <p className="animate-hero-fade-delay mt-4 text-base text-white/75 md:text-lg">
+            今天想完成什么？
+          </p>
+
+          <div className="animate-hero-fade-delay-2 mt-10 w-full">{promptBox}</div>
+
+          <div className="animate-hero-fade-delay-2 mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {heroChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => handleQuickAction(chip)}
+                disabled={isLoading}
+                className="glass-chip flex items-center gap-1.5 rounded-full px-4 py-2 text-sm text-white/90"
+              >
+                <chip.icon className="h-3.5 w-3.5" />
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="animate-hero-fade-delay-2 mt-8 flex flex-wrap justify-center gap-4 text-xs text-white/45">
+            <span>{designs.length} 个方案</span>
+            <span>{projects.length} 个项目</span>
+            <span>{workOrders.length} 个工单</span>
+            <span>{testRecords.length} 条检测</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-3.5rem)] gap-3 p-3 md:p-4">
+      {toastEl}
+      <div className="glass-panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
+        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
+            <Sparkles className="h-4 w-4 text-white" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-white">CellForge AI 工作台</h2>
+            <p className="text-xs text-white/55">快捷操作本地执行 · 对话智能分析</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMessages([])}
+            className="ml-auto text-xs text-white/50 hover:text-white"
+          >
+            返回首页
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
           {messages.map((msg, idx) => (
             <div key={idx} className={cn('flex gap-3', msg.role === 'user' ? 'flex-row-reverse' : '')}>
-              {/* Avatar */}
-              <div className={cn(
-                'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0',
-                msg.role === 'user'
-                  ? 'bg-gradient-to-br from-blue-500 to-cyan-500'
-                  : 'bg-gradient-to-br from-purple-500 to-pink-500'
-              )}>
-                {msg.role === 'user' ? <User className="w-4 h-4 text-white" /> : <Bot className="w-4 h-4 text-white" />}
+              <div
+                className={cn(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                  msg.role === 'user' ? 'bg-white/20' : 'bg-teal-400/20'
+                )}
+              >
+                {msg.role === 'user' ? (
+                  <User className="h-4 w-4 text-white" />
+                ) : (
+                  <Bot className="h-4 w-4 text-teal-200" />
+                )}
               </div>
-
-              {/* Content */}
-              <div className={cn(
-                'max-w-[80%] rounded-xl px-4 py-3',
-                msg.role === 'user'
-                  ? 'bg-gradient-to-r from-blue-500/20 to-cyan-500/20 border border-blue-500/20'
-                  : 'bg-muted/50 border border-border/30'
-              )}>
+              <div
+                className={cn(
+                  'max-w-[80%] rounded-2xl px-4 py-3',
+                  msg.role === 'user'
+                    ? 'border border-white/20 bg-white/15'
+                    : 'border border-white/10 bg-white/8'
+                )}
+              >
                 {msg.content ? (
                   msg.role === 'assistant' ? (
                     <MarkdownRenderer content={msg.content} />
                   ) : (
-                    <p className="text-sm text-foreground whitespace-pre-wrap">{msg.content}</p>
+                    <p className="whitespace-pre-wrap text-sm text-white">{msg.content}</p>
                   )
                 ) : isLoading && idx === messages.length - 1 ? (
                   <div className="flex items-center gap-1">
-                    <span className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" />
-                    <span className="w-2 h-2 bg-blue-400 rounded-full animate-bounce [animation-delay:0.1s]" />
-                    <span className="w-2 h-2 bg-blue-400 rounded-full animate-bounce [animation-delay:0.2s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-teal-300" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-teal-300 [animation-delay:0.1s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-teal-300 [animation-delay:0.2s]" />
                   </div>
                 ) : null}
-
-                {/* Skill Result */}
-                {msg.skillResult && (
+                {msg.skillResult && msg.skillResult.type !== 'action' && (
                   <SkillResultCard result={msg.skillResult} />
                 )}
               </div>
@@ -241,173 +560,102 @@ export function Workbench() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Quick Actions Bar */}
-        <div className="px-4 py-2 border-t border-border/30 flex items-center gap-2 overflow-x-auto">
-          <span className="text-xs text-muted-foreground flex-shrink-0">快捷操作：</span>
-          {quickActions.map(action => (
+        <div className="flex items-center gap-2 overflow-x-auto border-t border-white/10 px-4 py-2">
+          <span className="shrink-0 text-xs text-white/45">快捷操作：</span>
+          {quickActions.map((action) => (
             <button
               key={action.id}
-              onClick={() => handleSend(action.prompt)}
+              onClick={() => handleQuickAction(action)}
               disabled={isLoading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted/50 border border-border/30 hover:bg-muted hover:border-border transition-colors text-xs text-foreground flex-shrink-0 disabled:opacity-50"
+              className="glass-chip flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white/90 disabled:opacity-50"
             >
-              <action.icon className="w-3 h-3" />
+              <action.icon className="h-3 w-3" />
               {action.label}
             </button>
           ))}
         </div>
 
-        {/* Input */}
-        <div className="px-4 py-3 border-t border-border/50">
-          <div className="flex items-end gap-2 bg-muted/30 rounded-xl border border-border/30 p-2 focus-within:border-blue-500/50 transition-colors">
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="输入你的需求，AI 帮你完成操作..."
-              className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground resize-none outline-none min-h-[36px] max-h-[120px] px-2"
-              rows={1}
-            />
-            {isLoading ? (
-              <button onClick={handleStop} className="p-2 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors flex-shrink-0">
-                <Square className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                onClick={() => handleSend()}
-                disabled={!input.trim()}
-                className="p-2 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white disabled:opacity-30 hover:opacity-90 transition-opacity flex-shrink-0"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
+        <div className="border-t border-white/10 px-4 py-3">{promptBox}</div>
       </div>
 
-      {/* Right Sidebar */}
-      <div className="w-80 flex flex-col gap-3 overflow-y-auto">
-        {/* Quick Action Cards */}
-        <div className="bg-card border border-border/50 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-500" />
-            快捷操作
-          </h3>
-          <div className="grid grid-cols-2 gap-2">
-            {quickActions.map(action => (
-              <button
-                key={action.id}
-                onClick={() => handleSend(action.prompt)}
-                disabled={isLoading}
-                className="flex flex-col items-center gap-2 p-3 rounded-lg bg-gradient-to-br from-muted/50 to-muted/20 border border-border/30 hover:border-border hover:shadow-md transition-all disabled:opacity-50 group"
-              >
-                <div className={cn('w-9 h-9 rounded-lg bg-gradient-to-br flex items-center justify-center', action.color)}>
-                  <action.icon className="w-4 h-4 text-white" />
-                </div>
-                <span className="text-xs text-foreground group-hover:text-foreground/90">{action.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Insights Panel */}
-        <div className="bg-card border border-border/50 rounded-xl p-4 flex-1">
-          <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-blue-500" />
-            智能洞察
+      <div className="hidden w-72 flex-col gap-3 overflow-y-auto lg:flex">
+        <div className="glass-panel rounded-2xl p-4">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
+            <Zap className="h-4 w-4 text-amber-300" />
+            快捷入口
           </h3>
           <div className="space-y-2">
-            {insights.map(insight => (
-              <InsightCard key={insight.id} insight={insight} onAction={() => handleInsightAction(insight)} />
-            ))}
-            {insights.length === 0 && (
-              <div className="text-center py-6 text-muted-foreground text-xs">
-                <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-green-500/50" />
-                一切正常，暂无异常
-              </div>
-            )}
+            <Link href="/designer" className="glass-chip flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/90">
+              <FlaskConical className="h-4 w-4" /> 电芯设计
+            </Link>
+            <Link href="/trial" className="glass-chip flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/90">
+              <Rocket className="h-4 w-4" /> 推送试制
+            </Link>
+            <Link href="/reports" className="glass-chip flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/90">
+              <FileText className="h-4 w-4" /> 检测报告
+            </Link>
+            <Link href="/compare" className="glass-chip flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/90">
+              <TrendingUp className="h-4 w-4" /> 方案对比
+            </Link>
           </div>
         </div>
 
-        {/* Stats Overview */}
-        <div className="bg-card border border-border/50 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-green-500" />
+        <div className="glass-panel rounded-2xl p-4">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
+            <BarChart3 className="h-4 w-4 text-emerald-300" />
             平台概览
           </h3>
           <div className="grid grid-cols-2 gap-2">
-            <StatCard label="设计方案" value={designs.length} icon={FlaskConical} color="text-blue-500" />
-            <StatCard label="研发项目" value={projects.length} icon={ClipboardList} color="text-purple-500" />
-            <StatCard label="试制工单" value={workOrders.length} icon={Rocket} color="text-amber-500" />
-            <StatCard label="检测记录" value={testRecords.length} icon={Activity} color="text-green-500" />
+            <StatCard label="方案" value={designs.length} icon={FlaskConical} />
+            <StatCard label="项目" value={projects.length} icon={ClipboardList} />
+            <StatCard label="工单" value={workOrders.length} icon={Rocket} />
+            <StatCard label="检测" value={testRecords.length} icon={Activity} />
           </div>
+          {workOrders.filter((w) => w.status === 'pushed' || w.status === 'in_production').length > 0 && (
+            <p className="mt-3 flex items-start gap-1.5 text-xs text-white/55">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
+              {workOrders.filter((w) => w.status === 'pushed' || w.status === 'in_production').length} 个工单进行中
+            </p>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-// Skill Result Card
 function SkillResultCard({ result }: { result: NonNullable<Message['skillResult']> }) {
-  // 处理不同的数据结构：可能是数组，也可能是 { items: [...] }
   const rawData = result.data;
-  const items = Array.isArray(rawData) 
-    ? rawData as Array<Record<string, unknown>>
-    : ((rawData as Record<string, unknown>)?.items || []) as Array<Record<string, unknown>>;
-  const data = !Array.isArray(rawData) ? rawData as Record<string, unknown> : {};
-
-  // 操作类型卡片
-  if (result.type === 'action') {
-    const actionData = items[0] || {};
-    return (
-      <div className="mt-3 rounded-lg border border-amber-500/30 overflow-hidden bg-gradient-to-br from-amber-500/5 to-orange-500/5">
-        <div className="px-3 py-2 bg-amber-500/10 border-b border-amber-500/20 flex items-center gap-2">
-          <Rocket className="w-3 h-3 text-amber-500" />
-          <span className="text-xs font-medium text-foreground">{result.title || '待确认操作'}</span>
-        </div>
-        <div className="p-3 space-y-2">
-          {result.summary && (
-            <p className="text-xs text-muted-foreground">{result.summary}</p>
-          )}
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {Object.entries(actionData).map(([key, value]) => (
-              <div key={key} className="flex flex-col">
-                <span className="text-muted-foreground text-[10px]">{key}</span>
-                <span className="text-foreground font-medium">{String(value)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-2 pt-2">
-            <span className="text-[10px] text-muted-foreground">请在对话中确认执行此操作</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const items = Array.isArray(rawData)
+    ? (rawData as Array<Record<string, unknown>>)
+    : (((rawData as Record<string, unknown>)?.items || []) as Array<Record<string, unknown>>);
+  const data = !Array.isArray(rawData) ? (rawData as Record<string, unknown>) : {};
 
   return (
-    <div className="mt-3 rounded-lg border border-border/40 overflow-hidden">
-      <div className="px-3 py-2 bg-muted/30 border-b border-border/30 flex items-center gap-2">
-        <Sparkles className="w-3 h-3 text-blue-500" />
-        <span className="text-xs font-medium text-foreground">{result.title || '技能结果'}</span>
+    <div className="mt-3 overflow-hidden rounded-xl border border-white/15 bg-white/5">
+      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
+        <Sparkles className="h-3 w-3 text-sky-300" />
+        <span className="text-xs font-medium text-white">{result.title || '分析结果'}</span>
       </div>
       <div className="p-3">
         {result.type === 'table' && items.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-border/30">
-                  {Object.keys(items[0]).map(key => (
-                    <th key={key} className="text-left py-1.5 px-2 text-muted-foreground font-medium">{key}</th>
+                <tr className="border-b border-white/10">
+                  {Object.keys(items[0]).map((key) => (
+                    <th key={key} className="px-2 py-1.5 text-left font-medium text-white/50">
+                      {key}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {items.map((item, i) => (
-                  <tr key={i} className="border-b border-border/20 last:border-0">
+                  <tr key={i} className="border-b border-white/5 last:border-0">
                     {Object.values(item).map((val, j) => (
-                      <td key={j} className="py-1.5 px-2 text-foreground">{String(val)}</td>
+                      <td key={j} className="px-2 py-1.5 text-white/90">
+                        {String(val)}
+                      </td>
                     ))}
                   </tr>
                 ))}
@@ -421,173 +669,37 @@ function SkillResultCard({ result }: { result: NonNullable<Message['skillResult'
         {result.type === 'list' && items.length > 0 && (
           <ul className="space-y-1">
             {items.map((item, i) => (
-              <li key={i} className="text-xs text-foreground flex items-start gap-2">
-                <ArrowRight className="w-3 h-3 text-blue-500 mt-0.5 flex-shrink-0" />
+              <li key={i} className="flex items-start gap-2 text-xs text-white/90">
+                <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-sky-300" />
                 <span>{String(item.label || item.name || JSON.stringify(item))}</span>
               </li>
             ))}
           </ul>
         )}
         {result.type === 'text' && result.content && (
-          <p className="text-xs text-foreground">{result.content}</p>
+          <p className="text-xs text-white/90">{result.content}</p>
         )}
       </div>
     </div>
   );
 }
 
-// Insight Card
-function InsightCard({ insight, onAction }: { insight: Insight; onAction: () => void }) {
-  const icons = {
-    warning: AlertTriangle,
-    success: CheckCircle2,
-    info: Sparkles,
-    todo: Clock,
-  };
-  const colors = {
-    warning: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
-    success: 'text-green-500 bg-green-500/10 border-green-500/20',
-    info: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
-    todo: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
-  };
-  const Icon = icons[insight.type];
-
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: number;
+  icon: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className={cn('p-2.5 rounded-lg border', colors[insight.type])}>
-      <div className="flex items-start gap-2">
-        <Icon className="w-4 h-4 flex-shrink-0 mt-0.5" />
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-foreground">{insight.title}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{insight.description}</p>
-          {insight.action && (
-            <button onClick={onAction} className="mt-1.5 text-xs text-blue-500 hover:text-blue-400 flex items-center gap-1">
-              <ArrowRight className="w-3 h-3" />
-              让 AI 处理
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Stat Card
-function StatCard({ label, value, icon: Icon, color }: { label: string; value: number; icon: React.ComponentType<{ className?: string }>; color: string }) {
-  return (
-    <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/20 border border-border/20">
-      <Icon className={cn('w-4 h-4', color)} />
+    <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
+      <Icon className="h-4 w-4 text-white/70" />
       <div>
-        <p className="text-lg font-bold text-foreground leading-none">{value}</p>
-        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-lg font-bold leading-none text-white">{value}</p>
+        <p className="text-xs text-white/50">{label}</p>
       </div>
     </div>
   );
-}
-
-// Generate proactive insights
-function generateInsights(
-  designs: Array<{ name: string; chemistry: string; cycleLife?: number }>,
-  projects: Array<{ name: string; status: string; phases?: Array<{ status: string }> }>,
-  workOrders: Array<{ orderNo: string; status: string }>,
-  testRecords: Array<{ testType: string; status: string; capacity?: number; nominalCapacity?: number }>
-): Insight[] {
-  const insights: Insight[] = [];
-
-  // Check for low yield rate
-  const passCount = testRecords.filter(r => r.status === 'pass').length;
-  const yieldRate = testRecords.length > 0 ? (passCount / testRecords.length * 100).toFixed(1) : '0';
-  if (parseFloat(yieldRate) < 90 && testRecords.length > 0) {
-    insights.push({
-      id: 'yield-warning',
-      type: 'warning',
-      title: `检测良率偏低：${yieldRate}%`,
-      description: `共 ${testRecords.length} 条检测记录，${testRecords.length - passCount} 条未通过`,
-      action: '分析检测数据，找出良率偏低的原因',
-      time: '刚刚',
-    });
-  }
-
-  // Check for pending work orders
-  const pendingOrders = workOrders.filter(wo => wo.status === 'pending');
-  if (pendingOrders.length > 0) {
-    insights.push({
-      id: 'pending-orders',
-      type: 'todo',
-      title: `${pendingOrders.length} 个工单待推送`,
-      description: pendingOrders.map(wo => wo.orderNo).join('、'),
-      action: '查看待推送的试制工单',
-      time: '刚刚',
-    });
-  }
-
-  // Check for projects in progress
-  const activeProjects = projects.filter(p => p.status === 'in_progress');
-  if (activeProjects.length > 0) {
-    insights.push({
-      id: 'active-projects',
-      type: 'info',
-      title: `${activeProjects.length} 个项目进行中`,
-      description: activeProjects.map(p => p.name).join('、'),
-      time: '刚刚',
-    });
-  }
-
-  // Suggest optimization if designs exist
-  if (designs.length >= 3) {
-    insights.push({
-      id: 'optimization',
-      type: 'success',
-      title: '可进行方案对比优化',
-      description: `平台有 ${designs.length} 个方案，可通过对比分析找到最优解`,
-      action: '对比分析所有方案的性能数据',
-      time: '刚刚',
-    });
-  }
-
-  return insights;
-}
-
-// Generate welcome summary
-function generateSummary(
-  designs: Array<{ name: string; chemistry: string }>,
-  projects: Array<{ name: string; status: string }>,
-  workOrders: Array<{ orderNo: string; status: string }>,
-  testRecords: Array<{ status: string }>
-): string {
-  const passCount = testRecords.filter(r => r.status === 'pass').length;
-  const yieldRate = testRecords.length > 0 ? (passCount / testRecords.length * 100).toFixed(1) : '--';
-  const activeProjects = projects.filter(p => p.status === 'in_progress').length;
-  const pendingOrders = workOrders.filter(wo => wo.status === 'pending').length;
-
-  return `## CellForge AI 工作台
-
-你好！我是 CellForge 的 AI 助手，可以帮你完成电芯设计全流程操作。
-
-### 我能做什么
-
-| 能力 | 说明 | 示例 |
-|------|------|------|
-| **设计推荐** | 基于 LLM 推理，从现有方案中智能推荐 | "推荐一个储能用LFP方案" |
-| **创建方案** | 直接创建新的电芯设计方案 | "创建一个NMC高能量密度方案" |
-| **推送试制** | 将方案推送至 PTO/MES 系统 | "把NMC-21700推送试制" |
-| **生成报告** | 自动生成检测报告 | "生成本周检测报告" |
-| **性能分析** | 分析检测数据，发现优化方向 | "分析所有方案的性能数据" |
-| **成本估算** | BOM 成本分析与降本建议 | "估算LFP方案的成本" |
-| **工艺优化** | 工艺参数优化建议 | "优化涂布工艺参数" |
-| **体系对比** | 不同化学体系横向对比 | "对比LFP和NMC的区别" |
-| **数据查询** | 查询项目/工单/检测数据 | "查看当前进行中的项目" |
-| **衰减分析** | 循环衰减机制与寿命预测 | "分析NMC方案的衰减趋势" |
-
-### 当前平台状态
-
-| 指标 | 数值 |
-|------|------|
-| 设计方案 | ${designs.length} 个 |
-| 研发项目 | ${projects.length} 个（${activeProjects} 个进行中） |
-| 试制工单 | ${workOrders.length} 个（${pendingOrders} 个待推送） |
-| 检测良率 | ${yieldRate}% |
-
----
-
-直接输入你的需求，或点击右侧快捷操作开始。`;
 }

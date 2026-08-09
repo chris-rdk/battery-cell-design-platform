@@ -65,8 +65,8 @@ export function AnalysisPage() {
   } : null;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
-      <div className="h-14 flex items-center justify-between px-6 border-b border-border flex-shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+      <div className="h-14 flex items-center justify-between px-6 border-b border-white/10 flex-shrink-0">
         <div>
           <h1 className="text-lg font-bold text-foreground">智能分析</h1>
           <p className="text-[11px] text-muted-foreground">方案对比、性能预测与 ROI 评估</p>
@@ -75,7 +75,7 @@ export function AnalysisPage() {
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* Scheme Selection */}
-        <div className="rounded-xl bg-card border border-border p-4">
+        <div className="rounded-xl glass-panel p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <BrainCircuit className="w-4 h-4 text-primary" /> 选择分析方案
@@ -116,7 +116,7 @@ export function AnalysisPage() {
                   { icon: Target, color: 'purple', label: '研发周期缩短', value: `${roiEstimate.cycle}%`, sub: '对比传统流程' },
                   { icon: Zap, color: 'amber', label: '良率提升', value: `+${roiEstimate.yield}%`, sub: '过程优化' },
                 ].map((item) => (
-                  <div key={item.label} className="p-4 rounded-xl bg-card border border-border">
+                  <div key={item.label} className="p-4 rounded-xl glass-panel">
                     <div className="flex items-center gap-2 mb-2">
                       <div className={`w-8 h-8 rounded-lg bg-${item.color}-500/15 flex items-center justify-center`}>
                         <item.icon className={`w-4 h-4 text-${item.color}-400`} />
@@ -132,7 +132,7 @@ export function AnalysisPage() {
 
             {/* Radar */}
             {metrics.length >= 2 && (
-              <div className="rounded-xl bg-card border border-border p-4">
+              <div className="rounded-xl glass-panel p-4">
                 <h3 className="text-sm font-semibold text-foreground mb-4">多维性能雷达图</h3>
                 <div className="h-[350px]">
                   <ResponsiveContainer width="100%" height="100%">
@@ -153,7 +153,7 @@ export function AnalysisPage() {
             )}
 
             {/* Prediction */}
-            <div className="rounded-xl bg-card border border-border p-4">
+            <div className="rounded-xl glass-panel p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4">性能预测 - 容量保持率趋势</h3>
               <div className="h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -173,7 +173,7 @@ export function AnalysisPage() {
 
             {/* Cost */}
             {costData.some((c) => c.材料成本 > 0) && (
-              <div className="rounded-xl bg-card border border-border p-4">
+              <div className="rounded-xl glass-panel p-4">
                 <h3 className="text-sm font-semibold text-foreground mb-4">成本对比分析</h3>
                 <div className="h-[250px]">
                   <ResponsiveContainer width="100%" height="100%">

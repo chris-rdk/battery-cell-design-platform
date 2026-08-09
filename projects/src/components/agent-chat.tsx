@@ -3,6 +3,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
+import { createDefaultCellDesign } from "@/lib/types";
+import { consumeAgentSSE } from "@/lib/sse";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import {
   Bot,
@@ -49,7 +51,15 @@ const QUICK_PROMPTS = [
   { icon: Lightbulb, label: "工艺优化建议", prompt: "我们的NMC21700电芯在卷绕工序中出现极片对齐不良问题，导致部分电芯内阻偏高，请分析原因并给出工艺优化方案。" },
 ];
 
-function SkillResultCard({ result }: { result: SkillResultData }) {
+function SkillResultCard({
+  result,
+  onConfirm,
+  onCancel,
+}: {
+  result: SkillResultData;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}) {
   const iconMap: Record<string, typeof Zap> = {
     design_recommend: Zap,
     performance_analysis: BarChart3,
@@ -107,10 +117,18 @@ function SkillResultCard({ result }: { result: SkillResultData }) {
           )}
           {result.content && <p className="text-xs text-muted-foreground mt-1">{result.content}</p>}
           <div className="flex gap-2 mt-3">
-            <button className="flex-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors">
+            <button
+              type="button"
+              onClick={onConfirm}
+              className="flex-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+            >
               确认执行
             </button>
-            <button className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted transition-colors">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted transition-colors"
+            >
               取消
             </button>
           </div>
@@ -166,7 +184,7 @@ export function AgentChat() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { designs } = useStore();
+  const { designs, currentDesign, saveDesign, pushToTrial, generateReport } = useStore();
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -175,6 +193,19 @@ export function AgentChat() {
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
+
+  const confirmAction = (result: SkillResultData) => {
+    const actionType = result.actionType || result.skillId;
+    if (actionType === "create_design") {
+      saveDesign(createDefaultCellDesign());
+    } else if (actionType === "push_trial") {
+      const schemeId = currentDesign.id || designs[0]?.id;
+      if (schemeId) pushToTrial(schemeId, 10, "MES", "AI 助手确认推送");
+    } else if (actionType === "generate_report") {
+      const schemeId = currentDesign.id || designs[0]?.id;
+      if (schemeId) generateReport(schemeId, "comprehensive");
+    }
+  };
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || isLoading) return;
@@ -186,16 +217,16 @@ export function AgentChat() {
       timestamp: new Date(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
-    setInput("");
-    setIsLoading(true);
-
     const assistantMessage: Message = {
       id: crypto.randomUUID(),
       role: "assistant",
       content: "",
       timestamp: new Date(),
     };
+
+    setMessages((prev) => [...prev, userMessage, assistantMessage]);
+    setInput("");
+    setIsLoading(true);
 
     try {
       const allMessages = [...messages, userMessage].map((m) => ({
@@ -212,66 +243,59 @@ export function AgentChat() {
       if (!response.ok) throw new Error("请求失败");
       if (!response.body) throw new Error("无响应流");
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
       let fullContent = "";
 
-      setMessages((prev) => [...prev, { ...assistantMessage }]);
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const text = decoder.decode(value, { stream: true });
-        const lines = text.split("\n");
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const data = line.slice(6);
-            if (data === "[DONE]") continue;
-            try {
-              const parsed = JSON.parse(data);
-
-              if (parsed.type === 'skill_result') {
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMessage.id
-                      ? { ...m, skillResult: { skillId: parsed.skillId, title: parsed.title, resultType: parsed.resultType, data: parsed.data, metadata: parsed.metadata } }
-                      : m
-                  )
-                );
-                continue;
-              }
-
-              if (parsed.error) {
-                fullContent += `\n\n[错误: ${parsed.error}]`;
-              } else if (parsed.content) {
-                fullContent += parsed.content;
-              }
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantMessage.id
-                    ? { ...m, content: fullContent }
-                    : m
-                )
-              );
-            } catch {
-              // skip malformed JSON
-            }
-          }
-        }
-      }
+      await consumeAgentSSE(response.body, {
+        onContent: (chunk) => {
+          fullContent += chunk;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMessage.id ? { ...m, content: fullContent } : m
+            )
+          );
+        },
+        onSkillResult: (parsed) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMessage.id
+                ? {
+                    ...m,
+                    skillResult: {
+                      skillId: String(parsed.skillId || ""),
+                      title: String(parsed.title || ""),
+                      resultType: (parsed.resultType as SkillResultData["resultType"]) || "text",
+                      data: parsed.data as Record<string, unknown>[] | undefined,
+                      metadata: parsed.metadata as Record<string, string> | undefined,
+                      actionType: parsed.actionType as string | undefined,
+                      summary: parsed.summary as string | undefined,
+                      content: parsed.content as string | undefined,
+                    },
+                  }
+                : m
+            )
+          );
+        },
+        onError: (err) => {
+          fullContent += `\n\n[错误: ${err}]`;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMessage.id ? { ...m, content: fullContent } : m
+            )
+          );
+        },
+      });
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : "未知错误";
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: `抱歉，请求出现错误：${errMsg}。请检查网络连接后重试。`,
-          timestamp: new Date(),
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMessage.id
+            ? {
+                ...m,
+                content: `抱歉，请求出现错误：${errMsg}。请检查网络连接后重试。`,
+              }
+            : m
+        )
+      );
     } finally {
       setIsLoading(false);
     }
@@ -355,7 +379,19 @@ export function AgentChat() {
                       : "bg-muted/50 px-4 py-3 text-foreground ring-1 ring-border/50"
                   )}
                 >
-                  {msg.skillResult && <SkillResultCard result={msg.skillResult} />}
+                  {msg.skillResult && (
+                    <SkillResultCard
+                      result={msg.skillResult}
+                      onConfirm={() => confirmAction(msg.skillResult!)}
+                      onCancel={() =>
+                        setMessages((prev) =>
+                          prev.map((m) =>
+                            m.id === msg.id ? { ...m, skillResult: undefined } : m
+                          )
+                        )
+                      }
+                    />
+                  )}
                   {msg.content ? (
                     msg.role === "assistant" ? (
                       <div className="prose-invert max-w-none">

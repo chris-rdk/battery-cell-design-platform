@@ -2,6 +2,7 @@
 
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import type { TestReport } from '@/lib/types';
 import { FileBarChart, Download, Search, Filter, Clock, CheckCircle2, AlertCircle, Beaker } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -33,7 +34,10 @@ export function ReportsPage() {
   const [tab, setTab] = useState<'records' | 'reports'>('records');
   const [search, setSearch] = useState('');
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
-  const [genForm, setGenForm] = useState({ schemeId: '', type: 'comprehensive' as const });
+  const [genForm, setGenForm] = useState<{ schemeId: string; type: TestReport['type'] }>({
+    schemeId: '',
+    type: 'comprehensive',
+  });
 
   const filteredRecords = testRecords.filter((r) =>
     r.cellCode.toLowerCase().includes(search.toLowerCase()) ||
@@ -44,13 +48,17 @@ export function ReportsPage() {
 
   const handleGenerate = () => {
     if (!genForm.schemeId) return;
-    generateReport(genForm.schemeId, genForm.type);
+    const created = generateReport(genForm.schemeId, genForm.type);
+    if (created) {
+      setSelectedReport(created.id);
+      setTab('reports');
+    }
     setGenForm({ schemeId: '', type: 'comprehensive' });
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
-      <div className="h-14 flex items-center justify-between px-6 border-b border-border flex-shrink-0">
+    <div className="flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-6">
         <div>
           <h1 className="text-lg font-bold text-foreground">检测报告</h1>
           <p className="text-[11px] text-muted-foreground">检测数据自动采集、处理与报告生成</p>
@@ -81,24 +89,24 @@ export function ReportsPage() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
                     placeholder="搜索电芯码/批次码..."
-                    className="w-full h-9 pl-10 pr-4 rounded-lg bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+                    className="w-full h-9 pl-10 pr-4 rounded-lg glass-panel text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
                 </div>
 
                 {/* Stats */}
                 <div className="grid grid-cols-4 gap-3 mb-4">
-                  <div className="p-3 rounded-lg bg-card border border-border text-center">
+                  <div className="p-3 rounded-lg glass-panel text-center">
                     <div className="text-lg font-bold font-mono text-foreground">{testRecords.length}</div>
                     <div className="text-[10px] text-muted-foreground">总检测数</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-card border border-border text-center">
+                  <div className="p-3 rounded-lg glass-panel text-center">
                     <div className="text-lg font-bold font-mono text-green-400">{testRecords.filter((r) => r.status === 'pass').length}</div>
                     <div className="text-[10px] text-muted-foreground">合格</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-card border border-border text-center">
+                  <div className="p-3 rounded-lg glass-panel text-center">
                     <div className="text-lg font-bold font-mono text-red-400">{testRecords.filter((r) => r.status === 'fail').length}</div>
                     <div className="text-[10px] text-muted-foreground">不合格</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-card border border-border text-center">
+                  <div className="p-3 rounded-lg glass-panel text-center">
                     <div className="text-lg font-bold font-mono text-foreground">
                       {testRecords.length > 0 ? Math.round((testRecords.filter((r) => r.status === 'pass').length / testRecords.length) * 100) : 0}%
                     </div>
@@ -107,7 +115,7 @@ export function ReportsPage() {
                 </div>
 
                 {/* Table */}
-                <div className="rounded-lg bg-card border border-border overflow-hidden">
+                <div className="rounded-lg glass-panel overflow-hidden">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-border bg-secondary/30">
@@ -147,12 +155,12 @@ export function ReportsPage() {
                 <div className="p-3 rounded-lg bg-secondary/30 border border-border space-y-2">
                   <div className="text-xs font-semibold text-foreground">生成报告</div>
                   <select value={genForm.schemeId} onChange={(e) => setGenForm((f) => ({ ...f, schemeId: e.target.value }))}
-                    className="w-full h-8 px-2 rounded bg-card border border-border text-xs text-foreground focus:outline-none">
+                    className="w-full h-8 px-2 rounded glass-panel text-xs text-foreground focus:outline-none">
                     <option value="">选择方案...</option>
                     {designs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                   <select value={genForm.type} onChange={(e) => setGenForm((f) => ({ ...f, type: e.target.value as typeof genForm.type }))}
-                    className="w-full h-8 px-2 rounded bg-card border border-border text-xs text-foreground focus:outline-none">
+                    className="w-full h-8 px-2 rounded glass-panel text-xs text-foreground focus:outline-none">
                     {Object.entries(reportTypeLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                   <button onClick={handleGenerate} disabled={!genForm.schemeId}
@@ -194,7 +202,7 @@ export function ReportsPage() {
                   {/* Summary */}
                   <div className="grid grid-cols-4 gap-3">
                     {Object.entries(report.summary).map(([k, v]) => (
-                      <div key={k} className="p-3 rounded-lg bg-card border border-border text-center">
+                      <div key={k} className="p-3 rounded-lg glass-panel text-center">
                         <div className="text-[10px] text-muted-foreground mb-1">{k}</div>
                         <div className="text-sm font-bold font-mono text-foreground">{String(v)}</div>
                       </div>
@@ -202,7 +210,7 @@ export function ReportsPage() {
                   </div>
 
                   {/* Capacity Chart */}
-                  <div className="rounded-lg bg-card border border-border p-4">
+                  <div className="rounded-lg glass-panel p-4">
                     <h3 className="text-sm font-semibold text-foreground mb-3">容量保持率 vs 循环次数</h3>
                     <div className="h-[250px]">
                       <ResponsiveContainer width="100%" height="100%">
@@ -224,7 +232,7 @@ export function ReportsPage() {
                   </div>
 
                   {/* DCIR Chart */}
-                  <div className="rounded-lg bg-card border border-border p-4">
+                  <div className="rounded-lg glass-panel p-4">
                     <h3 className="text-sm font-semibold text-foreground mb-3">DCIR vs 循环次数</h3>
                     <div className="h-[250px]">
                       <ResponsiveContainer width="100%" height="100%">
