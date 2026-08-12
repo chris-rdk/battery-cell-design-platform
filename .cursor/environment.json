@@ -1,0 +1,17 @@
+{
+  "name": "battery-cell-design-platform",
+  "install": "corepack enable\ncorepack prepare pnpm@9.0.0 --activate\npnpm --dir projects install --reporter=append-only",
+  "terminals": [
+    {
+      "name": "dev-server",
+      "command": "cd projects && pnpm dev",
+      "description": "CellForge Next.js 开发服务器（自定义 server，端口 5000）"
+    }
+  ],
+  "ports": [
+    {
+      "name": "web",
+      "port": 5000
+    }
+  ]
+}
